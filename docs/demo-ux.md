@@ -18,10 +18,11 @@ The meanings below hold; the exact colour values are now the light theme's token
 - One accent per element. One hero per screen at 72-96 px; body 24-28 px; proof 14 px mono at 60%.
 - Max 3 focus elements per screen. Whitespace over borders.
 - Chrome: top-left "Leash." + tagline; top-right a 7-step progress bar with the current step named, then
-  small badges "Bank: OBP sandbox" / "Stripe: test mode"; bottom strip of key hints at 50%.
+  small badges "Bank: OBP sandbox" / "Stripe: test mode". No bottom key strip; the stage uses the full height.
 - Logo marks max 20 px, never larger than their text.
 
-**Keys:** `Enter`/`Right` next, `Left` back, `Esc` closes a drawer or returns to 1. Shop: `1` Unprotected,
+**Keys:** shortcuts still work, with key chips on the relevant buttons rather than a persistent footer.
+`Enter`/`Right` next, `Left` back, `Esc` closes a drawer or returns to 1. Shop: `1` Unprotected,
 `3` Leash, `R` run, `V` what the agent reads, `Z` zoom on payment details. Result: `C` clean purchase.
 Every button shows its key chip. **Motion:** 250 ms slide between screens; inside a screen items fade-rise
 300 ms, staggered 400 ms so the presenter talks over each.

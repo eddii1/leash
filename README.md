@@ -8,6 +8,8 @@ Describe what to buy in plain language. Leash turns your words into fixed rules,
 
 Built for *Hack the Transaction* (Stripe Community Milan, 5 December 2026).
 
+**Interactive demo:** [eduardtudoran.com/leash](https://eduardtudoran.com/leash/). Recorded agent decisions with simulated bank and Stripe enforcement, no API keys required.
+
 ---
 
 ## What it does
@@ -108,8 +110,7 @@ LEASH_BANK=sim LEASH_STRIPE=sim uv run leash-server
   uses its rule-based fallback and the investigator plays its recordings or answers with rules.
 - Recorded server runs played back in the browser: `http://127.0.0.1:8000/?fixture=a` (`a` to `e`,
   `web/fixtures/`).
-- Hosted-style static copy, no Python: `python3 -m http.server -d site 8080`, then open
-  `http://127.0.0.1:8080/`.
+- The [public interactive demo](https://eduardtudoran.com/leash/) serves the static copy from `site/`: recorded agent decisions, real guard enforcement, simulated OBP and Stripe, and no credentials. To run the same copy locally without Python dependencies beyond the standard library: `python3 -m http.server -d site 8080`, then open `http://127.0.0.1:8080/`.
 
 Keys: `Enter`/`Right` next, `Left` back. Shop: `1` unprotected, `3` Leash, `R` run, `V` what the agent
 reads, `Z` zoom on payment details, `F` find out how the agent was fooled, `L` how the page hides it,

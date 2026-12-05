@@ -34,6 +34,7 @@ System stack only, no web fonts. Sizes unchanged (`--fs-hero` ... `--fs-proof`).
 - `.code` + `.code-head` + `.code-body`, token spans `.k .s .n .b .p`.
 - `.table`: Dashboard list (uppercase muted header, divider rows, hover tint, `.num` right-aligned).
 - `.strip-gradient` (4px bar above the top bar) and `.wash` (hero background). Nowhere else.
+- `.chat`: keep the neutral border and shadow when its textarea is focused. Do not add the global blue focus ring to the composer or textarea.
 
 ## Do / don't
 - Do: white cards on #F6F9FC, soft layered shadows, 1px borders, radius 8-16.

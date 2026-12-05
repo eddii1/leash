@@ -1,4 +1,4 @@
-/* Leash demo shell: top bar, step bar, stage, buttons, drawer, key strip.
+/* Leash demo shell: top bar, step bar, stage, buttons and drawer.
    Projector first. One meaning per colour (docs/demo-ux.md): green allowed/paid, red refused/attacker,
    amber attention, indigo a fact from Stripe, slate your bank. */
 /* Colours, type, radii and shadows come from theme.css (loaded first; Stripe-like light theme, see
