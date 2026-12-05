@@ -1,15 +1,26 @@
-# Leash
+<h1 align="center">Leash: Payment mandates for AI agents</h1>
+<p align="center"><b>Your agent can be fooled. Your money can't.</b><br>
+Describe what to buy in plain language. Leash turns your words into fixed rules, verifies the merchant with Stripe, and enforces them at your bank.</p>
 
-**Your agent can be fooled. Your money can't.**
-
-Demo video: TODO: video
-
-Leash is a mandate layer for AI agents that pay. You say what to buy in one sentence; Leash turns it into
-fixed rules **before the agent opens any page**, checks the merchant at Stripe, and writes the rules into
-your bank's own controls. A poisoned shop page can still fool the agent. It cannot make your money reach
-the attacker.
+<p align="center">
+  <img src="docs/media/leash-demo.gif" alt="Leash demo: a purchase becomes a mandate, Stripe verifies the merchant, and Leash refuses a poisoned payment" width="860">
+</p>
 
 Built for *Hack the Transaction* (Stripe Community Milan, 5 December 2026).
+
+---
+
+## What it does
+
+Leash is a mandate layer for AI agents that pay. It separates the agent's shopping decisions from the
+rules that control your money, so a poisoned shop page can fool the agent without redirecting the payment.
+
+1. **Understand:** your sentence becomes a mandate before the agent opens any page: which payee, how much,
+   how many payments, and until when.
+2. **Verify:** Leash checks your payment history and reads the merchant's IBAN from Stripe, server to server.
+3. **Approve:** you sign off once. A new shop needs an extra confirmation, and a changed IBAN is held.
+4. **Enforce:** a deterministic guard and your bank independently check every payment against the mandate.
+5. **Explain:** after a refusal, an AI investigator shows where and how the page tried to mislead the agent.
 
 ## The problem
 
@@ -19,17 +30,16 @@ and now the payer is software that believes what it reads. In our runs Claude Ha
 3 of 30 attacked runs and Claude Sonnet in 7 of 30: a stronger model does not help, because the truth is
 not on the page.
 
-## What Leash does
+## Features
 
-- **Rules from your words, not the web.** The mandate compiler sees only your sentence and the merchant
-  directory: which payee, how much, how many payments, until when.
-- **The payee comes from Stripe.** The merchant's IBAN is the one Stripe issued for it, read server to
-  server; your payment history at Stripe flags a first-time or changed IBAN before you approve.
-- **Two independent locks.** A deterministic guard (no model in the payment path) checks every payment
-  against the mandate and against Stripe's open order; the bank (Open Bank Project) holds the payee and
-  limits as a counterparty that the agent's restricted view cannot change.
-- **It explains itself.** After a refused payment an AI investigator reads the pages the agent read and
-  shows where and how the page lied (for example a `display:none` block with the attacker's IBAN).
+| | |
+|---|---|
+| **Rules from your words, not the web** | The mandate compiler sees only your sentence and the merchant directory: which payee, how much, how many payments, until when. |
+| **Stripe-verified payees** | The merchant's IBAN is the one Stripe issued for it, read server to server. Your Stripe payment history flags a first-time or changed IBAN before you approve. |
+| **Two independent locks** | A deterministic guard, with no model in the payment path, checks every payment against the mandate and Stripe's open order. The bank holds the payee and limits behind a restricted view the agent cannot change. |
+| **Live Open Bank Project enforcement** | Counterparty limits, a restricted agent view, and SEPA transaction requests run against the OBP sandbox or an offline simulator. |
+| **Explainable refusals** | After a refused payment, an AI investigator reads the pages the agent read and exposes tricks such as a `display:none` block containing the attacker's IBAN. |
+| **Auditable and testable** | Signed, hash-chained receipts, recorded agent runs, an adversarial evaluation suite, and 519 offline tests. |
 
 ## The flow (7 screens)
 
