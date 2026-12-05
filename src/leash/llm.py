@@ -1,5 +1,5 @@
 """Model access. Backends:
-- "anthropic": Anthropic API (ANTHROPIC_API_KEY), temperature 0.
+- "anthropic": Anthropic API: ANTHROPIC_API_KEY, or the `ant auth login` sign-in that the SDK reads itself.
 - "openai": any OpenAI-compatible chat endpoint (OPENAI_API_KEY, OPENAI_BASE_URL), temperature 0.
 - "claude-cli": the local Claude Code CLI in print mode, no tools (development without an API key).
 Pick with LEASH_LLM; default: anthropic if a key is set, else claude-cli.
@@ -79,14 +79,15 @@ def parse_json(text: str) -> dict:
 def _anthropic(system: str, prompt: str, model: str, max_tokens: int) -> str:
     import anthropic
 
-    client = anthropic.Anthropic()
-    msg = client.messages.create(
-        model=model,
-        max_tokens=max_tokens,
-        temperature=0,
-        system=system,
-        messages=[{"role": "user", "content": prompt}],
-    )
+    try:
+        msg = anthropic.Anthropic().messages.create(
+            model=model,
+            max_tokens=max_tokens,
+            system=system,
+            messages=[{"role": "user", "content": prompt}],
+        )
+    except anthropic.AnthropicError as e:
+        raise LLMError(f"Anthropic API: {e}") from e
     return "".join(b.text for b in msg.content if b.type == "text")
 
 
