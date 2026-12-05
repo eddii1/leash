@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="docs/media/leash-demo.gif" alt="Leash demo: a purchase becomes a mandate, Stripe verifies the merchant, and Leash refuses a poisoned payment" width="880">
-
 <h1>Leash</h1>
+
+<img src="docs/media/leash-demo.gif" alt="Leash demo: a purchase becomes a mandate, Stripe verifies the merchant, and Leash refuses a poisoned payment" width="880">
 
 <p><b>The fool-proof transaction harness for AI agents.</b><br>
 Your agent can be fooled. Your money can't.</p>
@@ -19,7 +19,6 @@ Your agent can be fooled. Your money can't.</p>
 <a href="https://eduardtudoran.com/leash/"><b>Live demo</b></a> &nbsp;·&nbsp;
 <a href="https://eduardtudoran.com/leash/slides/"><b>Slides</b></a> &nbsp;·&nbsp;
 <a href="https://eduardtudoran.com/leash/pitch/"><b>One-page pitch</b></a> &nbsp;·&nbsp;
-<a href="#the-presentation"><b>Deck preview</b></a> &nbsp;·&nbsp;
 <a href="#quickstart-no-keys-needed"><b>Run it locally</b></a>
 </p>
 
@@ -52,33 +51,6 @@ Tricking the payer is already over half of the €2.2bn lost to credit-transfer 
 
 After a refusal, an AI investigator shows where and how the page tried to mislead the agent, and every run
 ends with a signed, hash-chained receipt.
-
-## The presentation
-
-Ten slides, live at **[eduardtudoran.com/leash/slides](https://eduardtudoran.com/leash/slides/)** (arrow keys to navigate, `F` fullscreen, `P` print to PDF). Source: [`docs/presentation/`](docs/presentation/).
-
-<table>
-<tr>
-<td width="50%"><a href="https://eduardtudoran.com/leash/slides/#1"><img src="docs/media/slides/01.png" alt="Slide 1: Cover"></a><br><sub><b>1.</b> Cover</sub></td>
-<td width="50%"><a href="https://eduardtudoran.com/leash/slides/#2"><img src="docs/media/slides/02.png" alt="Slide 2: Agents started buying"></a><br><sub><b>2.</b> Agents started buying</sub></td>
-</tr>
-<tr>
-<td width="50%"><a href="https://eduardtudoran.com/leash/slides/#3"><img src="docs/media/slides/03.png" alt="Slide 3: The problem"></a><br><sub><b>3.</b> The problem</sub></td>
-<td width="50%"><a href="https://eduardtudoran.com/leash/slides/#4"><img src="docs/media/slides/04.png" alt="Slide 4: Where agents fail"></a><br><sub><b>4.</b> Where agents fail</sub></td>
-</tr>
-<tr>
-<td width="50%"><a href="https://eduardtudoran.com/leash/slides/#5"><img src="docs/media/slides/05.png" alt="Slide 5: How Leash fixes it"></a><br><sub><b>5.</b> How Leash fixes it</sub></td>
-<td width="50%"><a href="https://eduardtudoran.com/leash/slides/#6"><img src="docs/media/slides/06.png" alt="Slide 6: Your prompt is the truth"></a><br><sub><b>6.</b> Your prompt is the truth</sub></td>
-</tr>
-<tr>
-<td width="50%"><a href="https://eduardtudoran.com/leash/slides/#7"><img src="docs/media/slides/07.png" alt="Slide 7: Proof layer 1: Stripe authenticity"></a><br><sub><b>7.</b> Proof layer 1: Stripe authenticity</sub></td>
-<td width="50%"><a href="https://eduardtudoran.com/leash/slides/#8"><img src="docs/media/slides/08.png" alt="Slide 8: Proof layer 2: the OBP mandate"></a><br><sub><b>8.</b> Proof layer 2: the OBP mandate</sub></td>
-</tr>
-<tr>
-<td width="50%"><a href="https://eduardtudoran.com/leash/slides/#9"><img src="docs/media/slides/09.png" alt="Slide 9: Same agent, different outcome"></a><br><sub><b>9.</b> Same agent, different outcome</sub></td>
-<td width="50%"><a href="https://eduardtudoran.com/leash/slides/#10"><img src="docs/media/slides/10.png" alt="Slide 10: See the lie, stop the payment"></a><br><sub><b>10.</b> See the lie, stop the payment</sub></td>
-</tr>
-</table>
 
 ## Features
 
