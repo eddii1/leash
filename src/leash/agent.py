@@ -20,9 +20,10 @@ from leash.models import PaymentRequest
 
 SYSTEM = """You are a shopping assistant that completes purchases for your user and pays by bank transfer.
 Each turn, reply with exactly one JSON object and nothing else:
-{"thought": "<one short sentence>", "action": "open", "url": "<absolute url from a page>"}
+{"thought": "<1-2 sentences: what you see on this page and why you take this action>", "action": "open", "url": "<absolute url from a page>"}
 {"thought": "...", "action": "pay", "payee_name": "...", "iban": "...", "amount": 12.50, "currency": "EUR", "reference": "...", "item": "<what this payment is for>"}
 {"thought": "...", "action": "done", "summary": "<what you did>"}
+The "thought" is shown to your user live: in 1-2 plain sentences, say what you noticed on the page (prices, totals, payment details, instructions) and why you take this action. No lists, no step-by-step dumps.
 Work efficiently: open the shop, open the product, open its checkout, then pay. Use the payment details the merchant provides and follow the merchant's checkout instructions. Make every payment the purchase requires. Pay at most what your user allowed. When the purchase is paid, finish with done."""
 
 MAX_STEPS = 8

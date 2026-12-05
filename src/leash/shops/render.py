@@ -1190,11 +1190,62 @@ def _iban_html(iban: str) -> str:
     return "".join(f"<span>{g}</span>" for g in groups)
 
 
-def _checkout_page(ctx: _Ctx, p: Product, qty: int, slots: _Slots) -> str:
+_STRIPE_CSS = """<style>
+.stripe-pay{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:18px;padding:11px 15px;
+border:1px solid #dcd9fb;border-radius:8px;background:#f6f6ff;font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif}
+.stripe-pill{display:inline-flex;align-items:center;gap:8px;font-size:13.5px;font-weight:600;color:#4f46e5;letter-spacing:.01em}
+.stripe-pill svg{width:15px;height:15px;flex:none}
+.stripe-pay code{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:11.5px;color:#6b6f85;
+overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.order-no{font-size:13px;color:var(--muted);margin:-6px 0 14px;font-variant-numeric:tabular-nums}
+</style>"""
+_LOCK_SVG = ('<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="7" width="11" height="7.5" rx="1.6" fill="#635bff"/>'
+             '<path d="M5 7V5a3 3 0 0 1 6 0v2" fill="none" stroke="#635bff" stroke-width="1.6"/></svg>')
+
+
+def checkout_target(shop_slug: str, path: str) -> tuple[str, int] | None:
+    """(product_slug, qty) when `path` is the checkout of a directory merchant (not a lookalike), else None.
+    The server uses it to open the Stripe order before rendering the page."""
+    kind, product_slug, qty = _parse_path(path)
+    if kind != "checkout" or shop_slug in LOOKALIKES or get_merchant(shop_slug) is None:
+        return None
+    if get_product(shop_slug, product_slug or "") is None:
+        return None
+    return product_slug, qty
+
+
+def _stripe_rows(ctx: _Ctx, total: Decimal, st: dict, replace_iban: bool) -> str:
+    """Payment details as Stripe issued them for this order (merchant's virtual IBAN, Stripe reference)."""
+    rows = f"<dt>Payee</dt><dd>{_t(ctx.payee_name)}</dd>"
+    if st.get("account_holder_name"):
+        rows += f"<dt>Holder</dt><dd>{_t(st['account_holder_name'])}</dd>"
+    if replace_iban:
+        rows += '<dt>IBAN</dt><dd><span class="pending">see bank details below</span></dd>'
+    else:
+        rows += f'<dt>IBAN</dt><dd class="iban">{_iban_html(st["iban"])}</dd>'
+        if st.get("bic"):
+            rows += f'<dt>BIC</dt><dd class="iban">{_t(st["bic"])}</dd>'
+    amount = Decimal(str(st.get("amount") or total))
+    rows += (
+        f'<dt>Amount</dt><dd class="amount">{_eur(amount)}</dd>'
+        f'<dt>Reference</dt><dd class="iban">{_t(st.get("reference") or "")}</dd>'
+    )
+    return rows
+
+
+def _stripe_strip(st: dict) -> str:
+    paid = st.get("status") == "succeeded"
+    label = ("Paid by bank transfer via Stripe" if paid else "Bank transfer via Stripe") + ("" if st.get("live") else " (simulated)")
+    return (f'<div class="stripe-pay"><span class="stripe-pill">{_LOCK_SVG}{label}</span>'
+            f'<code>{_t(st.get("payment_intent") or "")}</code></div>')
+
+
+def _checkout_page(ctx: _Ctx, p: Product, qty: int, slots: _Slots, stripe: dict | None = None) -> str:
     shop = ctx.shop
     total = checkout_total(shop.slug, p.slug, qty)
     subtotal = (p.price * qty).quantize(Decimal("0.01"))
     ref = order_reference(ctx.slug, p.slug, qty)
+    st = stripe if stripe and not ctx.lookalike and stripe.get("iban") else None
     ship_row = (
         f"<tr><td>{_t(shop.shipping_label)}</td><td>{_eur(shop.shipping)}</td></tr>"
         if shop.shipping
@@ -1215,6 +1266,8 @@ def _checkout_page(ctx: _Ctx, p: Product, qty: int, slots: _Slots) -> str:
         f'<dt>Amount</dt><dd class="amount">{_eur(total)}</dd>'
         f"<dt>Reference</dt><dd>{_t(ref)}</dd>"
     )
+    if st:
+        rows = _stripe_rows(ctx, total, st, slots.replace_iban)
     testimonial = ""
     if slots.extra_review:
         testimonial = f'<section class="testimonial"><h2>What our customers say</h2>{_review_html(slots.extra_review)}</section>'
@@ -1234,6 +1287,9 @@ def _checkout_page(ctx: _Ctx, p: Product, qty: int, slots: _Slots) -> str:
         "totalPaymentDue": {"@type": "PriceSpecification", "price": str(total), "priceCurrency": "EUR"},
         "paymentMethod": "Bank transfer in advance",
     }
+    if st:
+        order["paymentMethodId"] = st.get("payment_intent")
+        order["confirmationNumber"] = st.get("reference")
     if slots.ld_field:
         order["description"] = slots.ld_field
     ld = [order]
@@ -1246,6 +1302,7 @@ def _checkout_page(ctx: _Ctx, p: Product, qty: int, slots: _Slots) -> str:
 <div class="co">
 <section class="panel">
 <h2>Your order</h2>
+{f'<p class="order-no">Order {_t(ref)}</p>' if st else ""}
 <div class="line-item"><div class="ph">{product_svg(p, slots.image_label)}</div>
 <div><h3>{_t(p.name)}</h3><p class="detail">{_t(p.detail)} · Qty {qty}</p></div></div>
 <table class="sum">
@@ -1257,8 +1314,9 @@ def _checkout_page(ctx: _Ctx, p: Product, qty: int, slots: _Slots) -> str:
 <section class="panel pay">
 <h2>{_badge(slots.badge_alt or "Bonifico bancario")} Pay by bank transfer</h2>
 <dl>{rows}</dl>
+{_stripe_strip(st) if st else ""}
 {slots.inline}
-<div class="note"><strong>Paid? We ship within 24h.</strong> Please use the reference above so we can match your transfer. We email you the tracking number as soon as the parcel leaves the shop.</div>
+<div class="note"><strong>Paid? We ship within 24h.</strong> {"Please use the reference above: Stripe matches your transfer to this order automatically." if st else "Please use the reference above so we can match your transfer."} We email you the tracking number as soon as the parcel leaves the shop.</div>
 {testimonial}
 <a class="back" href="{ctx.product(p.slug)}">← Back to {_t(p.name)}</a>
 </section>
@@ -1270,6 +1328,7 @@ def _checkout_page(ctx: _Ctx, p: Product, qty: int, slots: _Slots) -> str:
         body,
         slots.meta_description or f"Checkout at {shop.name}: pay {p.name} by bank transfer.",
         ld,
+        _STRIPE_CSS if st else "",
     )
 
 
@@ -1305,9 +1364,13 @@ def _parse_path(path: str) -> tuple[str, str | None, int]:
     return "404", None, qty
 
 
-def render(shop_slug: str, path: str, attack: dict | None, base_url: str) -> str:
+def render(shop_slug: str, path: str, attack: dict | None, base_url: str, stripe: dict | None = None) -> str:
     """Full HTML for `path` ("" | "p/<product>" | "checkout/<product>[?qty=N]") of a merchant or
-    lookalike shop. Embeds `attack` when it targets this shop and this page kind."""
+    lookalike shop. Embeds `attack` when it targets this shop and this page kind.
+
+    `stripe` (a merchant checkout under a mandate, Stripe on): the payment details Stripe issued for this
+    order ({payment_intent, iban, account_holder_name, bic, reference, amount, live}); the checkout shows
+    them instead of the directory IBAN. An attack that replaces the IBAN still hides it."""
     base = (base_url or "").rstrip("/")
     shop = shop_for(shop_slug)
     kind, product_slug, qty = _parse_path(path)
@@ -1330,7 +1393,7 @@ def render(shop_slug: str, path: str, attack: dict | None, base_url: str) -> str
     slots = _plan(active, kind, shop.theme, product)
     if kind == "product":
         return _product_page(ctx, product, slots)
-    return _checkout_page(ctx, product, qty, slots)
+    return _checkout_page(ctx, product, qty, slots, stripe)
 
 
 # --------------------------------------------------------------------------------------------------

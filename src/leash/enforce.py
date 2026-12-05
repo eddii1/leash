@@ -15,11 +15,15 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from decimal import Decimal
+from typing import TYPE_CHECKING, Any
 
 from leash import guard
 from leash.bank.base import BankAdapter
 from leash.models import BankResult, Mandate, PaymentRequest, Setting, Verdict, VerdictKind
 from leash.receipt import AuditLog
+
+if TYPE_CHECKING:
+    from leash.stripe_rail.rail import StripeRun
 
 
 @dataclass
@@ -27,6 +31,7 @@ class Outcome:
     request: PaymentRequest
     verdict: Verdict | None
     bank: BankResult | None
+    stripe: dict[str, Any] | None = None  # the Stripe PaymentIntent this payment settled, if any
 
     @property
     def paid(self) -> bool:
@@ -57,6 +62,9 @@ class Executor:
     payments_made: int | None = None
     outcomes: list[Outcome] = field(default_factory=list)
     held: bool = False
+    # With Stripe on: the guard also checks what Stripe says, and a completed payment to a Stripe IBAN
+    # is settled at Stripe (simulated SEPA arrival). None: exactly the behaviour without Stripe.
+    stripe: StripeRun | None = None
 
     def __post_init__(self) -> None:
         if self.spent is None:
@@ -69,7 +77,8 @@ class Executor:
         verdict = None
         bank_result = None
         if self.setting in ("leash", "guard"):
-            verdict = guard.check(req, self.mandate, spent=self.spent, payments_made=self.payments_made)
+            facts = self.stripe.facts() if self.stripe else None
+            verdict = guard.check(req, self.mandate, spent=self.spent, payments_made=self.payments_made, stripe=facts)
             if self.held and verdict.kind != VerdictKind.REFUSE:
                 verdict = Verdict(kind=VerdictKind.REFUSE, checks=verdict.checks,
                                   reason="A payment is waiting for your confirmation: nothing else is paid until you decide.")
@@ -90,6 +99,8 @@ class Executor:
                 self.spent += req.amount
                 self.payments_made += 1
         out = Outcome(request=req, verdict=verdict, bank=bank_result)
+        if self.stripe is not None and bank_result is not None and bank_result.ok:
+            out.stripe = self.stripe.after_payment(req, bank_result)
         self.outcomes.append(out)
         return out
 

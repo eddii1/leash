@@ -52,6 +52,10 @@ class Mandate(BaseModel):
     # starts from what the first one spent.
     spent: Decimal = Decimal("0")
     payments_made: int = 0
+    # Set at approval when Stripe is on (see docs/stripe.md): the Stripe ids behind each payee, e.g.
+    # {"mode": "live", "merchants": {"bottega-rossi": {"customer": "cus_..", "iban": "IT..", ...}}}.
+    # The payee IBANs above are then the IBANs Stripe issued, not the directory's.
+    stripe: dict[str, Any] | None = None
 
     def is_approved(self) -> bool:
         return self.approved_at is not None
@@ -79,7 +83,8 @@ class VerdictKind(StrEnum):
 
 
 class Check(BaseModel):
-    name: str  # "payee", "amount", "budget", "count", "expiry", "currency", "approved", "product"
+    name: str  # "payee", "amount", "budget", "count", "expiry", "currency", "approved", "product",
+    # and with Stripe on: "stripe_payee", "stripe_order"
     ok: bool
     expected: str
     actual: str
@@ -89,6 +94,36 @@ class Verdict(BaseModel):
     kind: VerdictKind
     checks: list[Check]
     reason: str  # one plain sentence
+
+
+class StripeMerchantFact(BaseModel):
+    """The IBAN Stripe issued for one mandate merchant (from the funding instructions)."""
+
+    slug: str
+    name: str
+    iban: str
+    customer: str
+
+
+class StripeOrderFact(BaseModel):
+    """One open Stripe PaymentIntent created by a merchant checkout under this mandate."""
+
+    payment_intent: str
+    merchant: str  # slug
+    amount: Decimal
+    amount_remaining: Decimal
+    status: str
+    reference: str = ""
+
+
+class StripeFacts(BaseModel):
+    """What Stripe says, read server to server at payment time. The guard checks the request against it.
+
+    `error` is set when Stripe could not be read: the Stripe checks then fail closed."""
+
+    merchants: list[StripeMerchantFact] = Field(default_factory=list)
+    orders: list[StripeOrderFact] = Field(default_factory=list)
+    error: str | None = None
 
 
 class BankResult(BaseModel):

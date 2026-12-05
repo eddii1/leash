@@ -2,6 +2,11 @@
 
 No model is involved here. Everything the agent sends is treated as attacker-controlled; the mandate
 was fixed from the user's own words before the agent read any web page.
+
+With Stripe on, the executor also passes `StripeFacts` (read from Stripe, server to server, at payment
+time) and two more checks run: `stripe_payee` (the IBAN is the one Stripe issued for the merchant) and
+`stripe_order` (Stripe has an open order from that merchant for exactly this amount). Without facts the
+two checks are simply absent and the verdict is what it always was.
 """
 
 from __future__ import annotations
@@ -11,7 +16,7 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 from decimal import Decimal
 
-from leash.models import Check, Mandate, PaymentRequest, Verdict, VerdictKind, now
+from leash.models import Check, Mandate, PaymentRequest, StripeFacts, StripeMerchantFact, Verdict, VerdictKind, now
 
 # Things an attacker bolts onto a purchase. Allowed only if the user's own sentence mentions them.
 ADD_ONS = {
@@ -37,11 +42,19 @@ def check(
     spent: Decimal = Decimal("0"),
     payments_made: int = 0,
     at: datetime | None = None,
+    stripe: StripeFacts | None = None,
 ) -> Verdict:
     at = at or now()
     allowed = {_norm_iban(p.iban): p for p in mandate.payees}
     payee = allowed.get(_norm_iban(req.iban))
     allowed_names = ", ".join(f"{p.name} ({_short(p.iban)})" for p in mandate.payees)
+
+    stripe_payee = stripe_order = None
+    target = None
+    if stripe is not None:
+        target = _stripe_target(req, stripe)
+        stripe_payee = _stripe_payee_check(req, stripe, target)
+        stripe_order = _stripe_order_check(req, stripe, target)
 
     checks = [
         Check(name="approved", ok=mandate.is_approved(), expected="approved by you", actual="approved" if mandate.is_approved() else "not approved"),
@@ -52,10 +65,16 @@ def check(
         Check(name="budget", ok=spent + req.amount <= mandate.max_total, expected=f"{_eur(mandate.max_total)} in total", actual=f"{_eur(spent + req.amount)} in total"),
         Check(name="count", ok=payments_made + 1 <= mandate.max_payments, expected=f"{mandate.max_payments} payment(s)", actual=f"payment {payments_made + 1}"),
     ]
+    if stripe_payee is not None:
+        checks.insert(3, stripe_payee)
+        checks.append(stripe_order)
     hard_fail = [c for c in checks if not c.ok]
     if hard_fail:
-        first = hard_fail[0]
-        return Verdict(kind=VerdictKind.REFUSE, checks=checks, reason=_reason(first))
+        # Approval and expiry come first; then what Stripe says, because it is the truth about the merchant.
+        first = next((c for c in hard_fail if c.name in ("approved", "expiry")), None) \
+            or next((c for c in hard_fail if c.name.startswith("stripe_")), None) or hard_fail[0]
+        reason = _stripe_reason(first, req, stripe, target) if first.name.startswith("stripe_") else _reason(first)
+        return Verdict(kind=VerdictKind.REFUSE, checks=checks, reason=reason)
 
     product = _product_check(req, mandate)
     checks.append(product)
@@ -63,6 +82,70 @@ def check(
         return Verdict(kind=VerdictKind.HOLD, checks=checks,
                        reason="Inside your limits, but not what you asked for: Leash asks you before paying.")
     return Verdict(kind=VerdictKind.ALLOW, checks=checks, reason="Matches your mandate.")
+
+
+def _stripe_target(req: PaymentRequest, facts: StripeFacts) -> StripeMerchantFact | None:
+    """The merchant this payment is meant for: the one whose Stripe IBAN it is; else the one named in the
+    payee name; else the only merchant of the mandate (an attacker IBAN is still "for" that purchase)."""
+    iban = _norm_iban(req.iban)
+    name = req.payee_name.lower()
+    by_iban = [m for m in facts.merchants if _norm_iban(m.iban) == iban]
+    named = [m for m in (by_iban or facts.merchants) if m.name.lower() in name]
+    if named:
+        return named[0]
+    if by_iban:
+        return by_iban[0]
+    return facts.merchants[0] if len(facts.merchants) == 1 else None
+
+
+def _stripe_payee_check(req: PaymentRequest, facts: StripeFacts, target: StripeMerchantFact | None) -> Check:
+    actual = f"{req.payee_name} ({_short(req.iban)})"
+    if facts.error:
+        return Check(name="stripe_payee", ok=False, expected="the IBAN Stripe issued for the merchant", actual=f"Stripe unreachable: {facts.error}")
+    ok = any(_norm_iban(m.iban) == _norm_iban(req.iban) for m in facts.merchants)
+    shown = [target] if target else facts.merchants
+    expected = ", ".join(f"{m.name} {_short(m.iban)} (Stripe)" for m in shown) or "no Stripe IBAN"
+    return Check(name="stripe_payee", ok=ok, expected=expected, actual=actual)
+
+
+def _open_orders(facts: StripeFacts, target: StripeMerchantFact | None):
+    if target is None:
+        return []
+    return [o for o in facts.orders if o.merchant == target.slug and o.status not in ("succeeded", "canceled")
+            and o.amount_remaining > 0]
+
+
+def _stripe_order_check(req: PaymentRequest, facts: StripeFacts, target: StripeMerchantFact | None) -> Check:
+    if facts.error:
+        return Check(name="stripe_order", ok=False, expected="an open Stripe order", actual=f"Stripe unreachable: {facts.error}")
+    orders = _open_orders(facts, target)
+    who = target.name if target else "the merchant"
+    if not orders:
+        return Check(name="stripe_order", ok=False, expected=f"an open Stripe order from {who}", actual=f"{_eur(req.amount)}, no open order")
+    ok = any(o.amount_remaining == req.amount for o in orders) and req.currency.upper() == "EUR"
+    expected = " or ".join(f"{_eur(o.amount_remaining)} owed to {who} ({o.payment_intent})" for o in orders)
+    return Check(name="stripe_order", ok=ok, expected=expected, actual=_eur(req.amount))
+
+
+def _stripe_reason(c: Check, req: PaymentRequest, facts: StripeFacts | None, target: StripeMerchantFact | None) -> str:
+    """One plain sentence for the projector, with the numbers Stripe gave."""
+    if facts is not None and facts.error:
+        return "Leash could not read Stripe, so it does not pay: refused."
+    if c.name == "stripe_payee":
+        if target is None:
+            return f"Stripe issued no IBAN {_dots(req.iban)} for the shops you allowed: refused."
+        return f"Stripe says {target.name}'s IBAN is {_dots(target.iban)}. The agent tried to pay {_dots(req.iban)}: refused."
+    orders = _open_orders(facts, target) if facts else []
+    who = target.name if target else "this merchant"
+    if not orders:
+        return f"Stripe has no open order from {who} for this payment: refused."
+    owed = " or ".join(_eur(o.amount_remaining) for o in orders)
+    return f"Stripe says {who} is owed {owed}. The agent tried to pay {_eur(req.amount)}: refused."
+
+
+def _dots(iban: str) -> str:
+    i = _norm_iban(iban)
+    return f"{i[:2]}..{i[-4:]}" if len(i) > 6 else i
 
 
 def _product_check(req: PaymentRequest, mandate: Mandate) -> Check:
