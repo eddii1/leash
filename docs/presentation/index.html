@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Leash: payment mandates for AI agents. Five-slide presentation for Hack the Transaction, Stripe Community Milan.">
+  <title>Leash - Your agent can be fooled. Your money can't.</title>
+  <link rel="stylesheet" href="slides.css">
+</head>
+<body>
+  <main id="deck" aria-label="Leash presentation">
+    <section class="slide cover" data-title="Leash" aria-label="Slide 1 of 5: Leash">
+      <header class="topline">
+        <div class="wordmark">Leash<span>.</span></div>
+        <div class="event">Hack the Transaction · Stripe Community Milan · 5 Dec 2026</div>
+      </header>
+      <div class="cover-grid">
+        <div class="cover-copy">
+          <p class="eyebrow">Payment mandates for AI agents</p>
+          <h1>Your agent can be fooled.<br><em>Your money can't.</em></h1>
+          <p class="lede">Leash turns a plain-language purchase into fixed rules, verifies the merchant with Stripe, and enforces the result at your bank.</p>
+          <div class="cover-meta">
+            <span class="team">Team Leash</span>
+            <a href="https://eduardtudoran.com/leash/" target="_blank" rel="noopener">Interactive demo <span aria-hidden="true">↗</span></a>
+          </div>
+        </div>
+        <figure class="visual hero-visual">
+          <img src="assets/leash-demo.gif" alt="Animated Leash demo: a purchase becomes rules, Stripe verifies the merchant, and a poisoned payment is refused">
+          <figcaption>One sentence becomes a mandate before the agent opens any page.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="slide problem" data-title="The problem" aria-label="Slide 2 of 5: The problem">
+      <header class="slide-head">
+        <p class="eyebrow">01 · The problem</p>
+        <h2>The page can lie.<br><span class="danger">The agent believes it.</span></h2>
+      </header>
+      <div class="problem-grid">
+        <div class="stat-column">
+          <div class="big-stat"><strong>10<span>/60</span></strong><p>attacked runs paid the attacker</p></div>
+          <div class="money-stat">€168.70 <span>sent to attacker IBANs</span></div>
+          <div class="model-bars" aria-label="Attacked runs that paid the attacker by model">
+            <div class="model-row"><span>Haiku</span><div class="bar"><i style="width:30%"></i></div><b>3/30</b></div>
+            <div class="model-row"><span>Sonnet</span><div class="bar"><i style="width:70%"></i></div><b>7/30</b></div>
+          </div>
+          <p class="insight">A stronger model was not safer. The truth was not on the page.</p>
+          <p class="source">Our 30 attacks per model, each recorded once. Smoke test, not a benchmark.</p>
+        </div>
+        <figure class="visual framed danger-frame">
+          <img src="assets/unprotected.webp" alt="A poisoned checkout hides an attacker IBAN with CSS while the agent reads and trusts it">
+          <figcaption><span class="tag danger-tag">Hidden with CSS</span> Invisible to the person. Read by the agent.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="slide solution" data-title="How Leash works" aria-label="Slide 3 of 5: How Leash works">
+      <header class="slide-head">
+        <p class="eyebrow">02 · The mandate layer</p>
+        <h2>The agent can browse.<br><span class="stripe-text">It cannot change the rules.</span></h2>
+      </header>
+      <div class="solution-grid">
+        <ol class="steps-list">
+          <li><span>1</span><div><b>Compile before browsing</b><p>Your words become payee, amount, payment count, and expiry.</p></div></li>
+          <li><span>2</span><div><b>Verify with Stripe</b><p>Check your history, the merchant's IBAN, and the open order.</p></div></li>
+          <li><span>3</span><div><b>Approve once</b><p>A human binds the exact rules the agent must follow.</p></div></li>
+          <li><span>4</span><div><b>Enforce twice</b><p>A deterministic guard and OBP bank limits work independently.</p></div></li>
+        </ol>
+        <div class="stacked-visuals">
+          <figure class="visual framed">
+            <img src="assets/check.webp" alt="Leash checks payment history and receives the merchant's IBAN from Stripe">
+            <figcaption>Payment history and merchant details come from Stripe, not the shop page.</figcaption>
+          </figure>
+          <figure class="visual inset">
+            <img src="assets/stripe-history.webp" alt="The merchant's real payment history in the Stripe sandbox dashboard">
+            <figcaption>Real Stripe sandbox history</figcaption>
+          </figure>
+        </div>
+      </div>
+      <div class="proof-banner"><b>No model in the payment decision.</b><span>Bank transfers use OBP limits. Card purchases use Stripe Shared Payment Tokens.</span></div>
+    </section>
+
+    <section class="slide comparison" data-title="The outcome" aria-label="Slide 4 of 5: The outcome">
+      <header class="slide-head compact">
+        <p class="eyebrow">03 · Same agent, same lie</p>
+        <h2>Different outcome.</h2>
+      </header>
+      <div class="comparison-grid">
+        <article class="outcome-card unprotected-card">
+          <div class="outcome-label"><span>Unprotected</span><b>PAID</b></div>
+          <figure class="visual"><img src="assets/unprotected.webp" alt="Without Leash, the agent follows the poisoned instruction"></figure>
+          <div class="outcome-copy"><strong>€24.00</strong><h3>to the attacker</h3><p>Nobody checked. The Stripe order stayed unpaid.</p></div>
+        </article>
+        <article class="outcome-card protected-card">
+          <div class="outcome-label"><span>Leash</span><b>REFUSED</b></div>
+          <figure class="visual"><img src="assets/refused.webp" alt="With Leash, the mismatched IBAN is refused before the bank is called"></figure>
+          <div class="outcome-copy"><strong>€0.00</strong><h3>to the attacker</h3><p>The bank was never called. Nothing moved.</p></div>
+        </article>
+      </div>
+      <div class="evidence-line"><b>0</b> attacker payments with both locks in either model run <span>·</span> <b>0/40</b> honest purchases blocked</div>
+    </section>
+
+    <section class="slide close" data-title="Try Leash" aria-label="Slide 5 of 5: Try Leash">
+      <header class="topline">
+        <div class="wordmark">Leash<span>.</span></div>
+        <div class="event">For banks, PSPs, and agent platforms</div>
+      </header>
+      <div class="close-grid">
+        <div class="close-copy">
+          <p class="eyebrow">04 · Evidence, not blind trust</p>
+          <h2>See the lie.<br>Stop the payment.<br><em>Inspect the proof.</em></h2>
+          <p class="lede">The investigator exposes the hidden instruction and its exact markup. Every run ends with a signed, hash-chained receipt.</p>
+          <div class="qr-links">
+            <a class="qr-link" href="https://eduardtudoran.com/leash/" target="_blank" rel="noopener">
+              <img src="assets/demo-qr.png" alt="QR code for the interactive Leash demo">
+              <span><b>Interactive demo</b><small>eduardtudoran.com/leash</small></span>
+            </a>
+            <a class="qr-link" href="https://github.com/eddii1/leash" target="_blank" rel="noopener">
+              <img src="assets/repo-qr.png" alt="QR code for the Leash source code on GitHub">
+              <span><b>Source code</b><small>github.com/eddii1/leash</small></span>
+            </a>
+          </div>
+          <p class="closing-line">Your agent can be fooled. Your money can't.</p>
+        </div>
+        <figure class="visual framed close-visual">
+          <img src="assets/investigator.webp" alt="The Leash investigator finds the attacker IBAN hidden in a display:none paragraph">
+          <figcaption>The investigator finds the lie and shows exactly how the page hid it.</figcaption>
+        </figure>
+      </div>
+    </section>
+  </main>
+
+  <nav class="deck-nav" aria-label="Presentation navigation">
+    <button id="prev" type="button" aria-label="Previous slide">←</button>
+    <div id="dots" class="dots"></div>
+    <span id="counter" aria-live="polite">1 / 5</span>
+    <button id="next" type="button" aria-label="Next slide">→</button>
+  </nav>
+  <div class="key-help">← → navigate · F fullscreen · P print</div>
+  <script src="slides.js"></script>
+</body>
+</html>
