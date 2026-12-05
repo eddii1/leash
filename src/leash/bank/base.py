@@ -31,6 +31,15 @@ class BankAdapter(ABC):
         [{step, method, path, request, response, status, mode, source, ...}] (docs/obp.md)."""
         return []
 
+    def payment_call(self, req: PaymentRequest, mandate: Mandate, as_agent: bool) -> dict | None:
+        """The request this bank would be sent for `req` ({method, path, request, ...}), without sending
+        it: what the payment trace shows when Leash refuses before the bank. None: not known."""
+        return None
+
+    def secrets(self) -> tuple[str, ...]:
+        """Credential values this adapter holds (passwords, keys, tokens), for redaction."""
+        return ()
+
     @abstractmethod
     def expire_mandate(self, mandate: Mandate) -> None:
         """With the OWNER's access, set the mandate's counterparty limits to zero, so the bank itself

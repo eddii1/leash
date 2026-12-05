@@ -6,7 +6,9 @@
 // the rule they enforce (hover or click a rule).
 (() => {
   const { S } = Leash;
-  const { esc, eur, hhmm, kbd, sleep, icon, dots, plural } = Leash.util;
+  const { esc, eur, hhmm, kbd, sleep, icon, dots, plural, norm, ibanFull } = Leash.util;
+  // The payee IBANs of this mandate: wherever one shows up in the OBP JSON, its value gets the same chip as the rule.
+  let PAYEE_IBANS = new Set();
 
   // The approve response's `bank` block when the server sends it; else what the bound mandate says.
   function bank(res) {
@@ -55,7 +57,9 @@
     const said = call.title || (/\s/.test(call.step || "") ? call.step : "");
     return hit ? { long: said || hit[1], short: hit[2] } : { long: call.title || call.step || `Call ${i + 1}`, short: call.step || `Call ${i + 1}` };
   }
+  const isPayeeIban = (v) => typeof v === "string" && v.length >= 15 && PAYEE_IBANS.has(norm(v));
   function scalar(v) {
+    if (isPayeeIban(v)) return `<span class="js ibanval">"${esc(v)}"</span>`;
     if (typeof v === "string") return `<span class="js">"${esc(v)}"</span>`;
     if (typeof v === "number") return `<span class="jn">${v}</span>`;
     if (typeof v === "boolean") return `<span class="jb">${v}</span>`;
@@ -65,7 +69,7 @@
     const pad = "  ".repeat(ind);
     const pre = pad + (key != null ? `<span class="jk">"${esc(key)}"</span>: ` : "");
     const comma = last ? "" : ",";
-    const g = key != null ? HL[key] : null;
+    const g = key != null ? (HL[key] || (isPayeeIban(v) ? "iban" : null)) : null;
     if (v && typeof v === "object") {
       const arr = Array.isArray(v);
       const entries = arr ? v.map((x) => [null, x]) : Object.entries(v);
@@ -101,6 +105,7 @@
     if (!res) { Leash.go(3, "back"); return; }
     const m = res.mandate;
     const b = bank(res);
+    PAYEE_IBANS = new Set(b.counterparties.map((c) => norm(c.iban)).filter(Boolean));
     const how = (S.draft && S.draft.extraction && S.draft.extraction.how) || {};
     const tokens = (res.spt || []).filter((t) => t.op === "spt.issued");
     const card = !!m.card && tokens.length > 0;
@@ -111,7 +116,7 @@
     const ibanFromStripe = (res.stripe || []).length > 0;
     const rows = [
       { k: "Only payee", g: "payee iban",
-        v: b.counterparties.map((c) => `<span class="pay">${esc(c.name)}<span class="mono">${esc(dots(c.iban))}</span></span>`).join(""),
+        v: b.counterparties.map((c) => `<span class="pay"><span class="pname">${esc(c.name)}</span>${c.iban ? `<button class="ibanchip" type="button" title="Show it in what Leash sent your bank">${icon("stripe", "logo")}<span class="mono">${esc(ibanFull(c.iban))}</span></button>` : ""}</span>`).join(""),
         tags: [tag(source(b, "payee_name", "your words")), tag(source(b, "payee_iban", ibanFromStripe ? "Stripe" : "bank directory"))] },
       { k: "Limit", g: "limit", v: esc(limit), tags: [tag(source(b, "limit", "your words"))] },
       { k: "Payments", g: "count", v: esc(plural(n, "payment")),
@@ -184,13 +189,28 @@
       const hot = (on) => groups(row).forEach((g) => el.querySelectorAll(`.jl[data-g="${g}"]`).forEach((l) => l.classList.toggle("hot", on)));
       row.addEventListener("mouseenter", () => hot(true));
       row.addEventListener("mouseleave", () => hot(false));
-      row.addEventListener("click", () => {
+      row.addEventListener("click", (e) => {
+        if (e.target.closest(".ibanchip")) return;
         const call = el.querySelector(`.ocall .jl[data-g="${groups(row)[0]}"]`);
         if (!call) return;
         tab(Number(call.closest(".ocall").dataset.i));
         hot(true);
         call.scrollIntoView({ block: "nearest", behavior: "smooth" });
       });
+    });
+    // The IBAN chip <-> the IBAN values in the JSON: open the call that holds the first one and pulse them all.
+    const pulse = () => {
+      const first = el.querySelector(".ocall .ibanval");
+      if (!first) return;
+      tab(Number(first.closest(".ocall").dataset.i));
+      const vals = el.querySelectorAll(".ocall:not([hidden]) .ibanval");
+      vals.forEach((v) => { v.classList.remove("pulse"); void v.offsetWidth; v.classList.add("pulse"); });
+      first.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    };
+    el.querySelectorAll(".ibanchip").forEach((chip) => {
+      chip.addEventListener("mouseenter", pulse);
+      chip.addEventListener("focus", pulse);
+      chip.addEventListener("click", (e) => { e.stopPropagation(); pulse(); });
     });
   }
 

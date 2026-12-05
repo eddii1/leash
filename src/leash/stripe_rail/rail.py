@@ -163,10 +163,11 @@ class StripeRail:
     def customer_email(self, slug: str) -> str:
         return f"leash-{self.user}+{slug}@example.com"
 
-    def existing_customer(self, slug: str) -> str | None:
-        """The (user, merchant) Customer id if it already exists at Stripe; never creates one."""
+    def existing_customer(self, slug: str, refresh: bool = False) -> str | None:
+        """The (user, merchant) Customer id if it already exists at Stripe; never creates one. `refresh`
+        asks Stripe even when the customer is cached (verify and history show that request)."""
         cached = self._accounts.get(slug)
-        if cached:
+        if cached and not refresh:
             return cached.customer
         cus = self.client.find_customer(self.customer_email(slug))
         return cus["id"] if cus else None

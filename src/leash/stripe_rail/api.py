@@ -18,11 +18,15 @@ logged, never put in an error message, never returned.
 
 from __future__ import annotations
 
+import time
 from collections.abc import Mapping
 from typing import Any
 from urllib.parse import urlencode
 
 import httpx
+
+from leash import paytrace
+from leash.stripe_rail import calls
 
 API_BASE = "https://api.stripe.com"
 # Pinned so the parameter names below do not change under us. In this version PaymentIntent create takes
@@ -102,6 +106,7 @@ class StripeClient:
                 idempotency_key: str | None = None) -> dict[str, Any]:
         encoded = form_encode(params or {})
         headers = {"Idempotency-Key": idempotency_key} if idempotency_key else {}
+        sent_at = time.monotonic()
         try:
             if method == "GET":
                 resp = self._http.get(path, params=encoded, headers=headers)
@@ -109,17 +114,28 @@ class StripeClient:
                 headers["Content-Type"] = "application/x-www-form-urlencoded"
                 resp = self._http.request(method, path, content=urlencode(encoded), headers=headers)
         except httpx.HTTPError as e:
+            self._trace(method, path, encoded, None, {}, sent_at)
             raise StripeError(f"no answer from Stripe ({type(e).__name__})", endpoint=f"{method} {path}") from e
         try:
             body = resp.json()
         except ValueError:
             body = {}
+        self._trace(method, path, encoded, resp.status_code, body, sent_at)
         if resp.status_code >= 400:
             err = (body or {}).get("error") or {}
             raise StripeError(err.get("message") or f"HTTP {resp.status_code}", status=resp.status_code,
                               code=err.get("code"), type_=err.get("type"), param=err.get("param"),
                               endpoint=f"{method} {path}")
         return body
+
+    def _trace(self, method: str, path: str, encoded: list[tuple[str, str]], status: int | None, body: Any,
+               sent_at: float) -> None:
+        """Add the call to the current payment's trace and to an open `calls.recording` (no-ops otherwise).
+        Never the key."""
+        key = str(self._http.headers.get("Authorization", "")).removeprefix("Bearer ")
+        dashboard = dashboard_url if self.live else (lambda _obj: None)
+        paytrace.stripe_call(method, path, encoded, status, body, sent_at=sent_at, secrets=(key,), dashboard=dashboard)
+        calls.record(method, path, encoded, status, body, sent_at=sent_at, secrets=(key,), dashboard=dashboard)
 
     # endpoints ---------------------------------------------------------------------------------
 

@@ -168,6 +168,58 @@ demo scenario `trust-iban_changed`, `data/trust.json`). The approve response gai
 In `sim` the virtual IBAN's account holder is the merchant's name (as on a real virtual-IBAN account line),
 not a "test account" label: a clean run must not make the agent doubt the checkout.
 
+### Payment trace (`payment.trace`)
+
+Every `payment` event also carries `trace`: what happened behind that one payment
+(`src/leash/paytrace.py`; the executor opens it, the bank adapters and the Stripe client add the calls
+they make, as they make them). Additive: every earlier key is unchanged. Recorded replays carry it too
+(enforcement, bank and Stripe run for real in a replay).
+
+```
+trace = {
+  "bank": {
+    "sent": bool,
+    "call": {method, path, request, response, status} | null,   # the request exactly as sent, OBP's answer as received
+    "note": str,                                                # one sentence: which request, through which view
+    "mode": "live" | "sim",                                     # only when sent
+    "would_send": {method, path, request}                       # only when Leash refused or held first
+  },
+  "stripe": [{op, method, path, request_summary, response_summary, status, dashboard_url}],
+  "log":    [{t, source: "agent"|"leash"|"stripe"|"bank", level: "info"|"warn"|"block", message, data?}]
+}
+```
+
+- `bank.call` is the transaction request (`COUNTERPARTY` through `_leash_agent` under `bank`/`leash`, `SEPA`
+  through `owner` under `none`/`guard`), or, for an IBAN that is not a mandate payee under the agent's
+  access, the request to add it as a payee (refused, OBP-30022, HTTP 403): OBP never gets a transaction
+  request for it. A limit refusal shows OBP's own body (`{"code": 400, "message": "OBP-30268: ..."}`). In
+  `sim` the path is `/obp/v4.0.0/banks/leash-sim-bank/accounts/leash-demo-account/...`, the request is
+  built by the same function as live (`obp.payment_call`) and the answer has OBP's shape; `note` says
+  "OBP simulator".
+- Refused or held by Leash: `sent: false, call: null` and `would_send` = the request the executor would have
+  sent (same builder; a new payee's name ends in `#<random>`, the live suffix is random). The expired
+  mandate whose limits could not be zeroed is the same, with the executor's message as `note`. A bank that
+  did not answer clearly: `sent: true`, `call.response` and `call.status` null.
+- Card payments: `bank = {sent: false, call: null, note: "Card payment: no bank call. Stripe charges the
+  card."}`; `stripe` holds the one charge (`op` `spt.charged`, `spt.declined`, `card.charged`, `spt.error`;
+  `POST /v1/payment_intents`, `status` = Stripe's outcome, not an HTTP code).
+- `stripe` (bank-transfer rail): every Stripe call made during this payment, in order, recorded at the
+  Stripe client: the PaymentIntent refresh the guard reads (`payment_intent.retrieve`), then after a
+  completed transfer `customer.fund_cash_balance` (test helper, the simulated SEPA arrival),
+  `payment_intent.apply_customer_balance`, `payment_intent.update` (reference into metadata) and any
+  `retrieve` while polling. `request_summary` is the form parameters (`amount=2400, currency=eur,
+  reference=...`), `response_summary` the object id, status and amounts, `status` the HTTP status (null:
+  no answer). `dashboard_url` only when live.
+- `log`: `t` is milliseconds since the run started. Order: the agent's request, the Stripe read, each guard
+  check in the guard's order (`data: {check, ok, expected, actual}`; a failed check is `block`, or `warn`
+  when the verdict is HOLD), the verdict, the bank send and answer (`block` on a refusal), the Stripe
+  settlement, and last what Leash tells the agent with the mandate's usage after it
+  (`data: {paid, mandate_spent, mandate_max_total, mandate_payments, mandate_max_payments}`).
+- No credential, anywhere: the whole trace passes `leash.redact.scrub`, which drops credential-named keys
+  (token, password, consumer_key, directlogin, authorization, secret), replaces the adapter's known secret
+  values (OBP passwords, consumer key, DirectLogin tokens; the Stripe key) and anything shaped like
+  `sk_test_...`/`rk_...` or `DirectLogin token=...` (`tests/test_payment_trace.py`).
+
 ## Merchant verification (before approval)
 
 The user names the merchant; the agent never chooses one. Before the user approves, Leash shows who will be
@@ -270,6 +322,43 @@ recorded it. `order_ref`: the transfer reference (Stripe shows it while open; Le
 `metadata[leash_reference]` at settlement). `product` comes from the description Leash writes. `dashboard_url`
 is null in sim. With the simulation, `current_iban` is IE..9999, the tier CHANGED with its `hold_reason`, and
 `simulated: {kind, real_iban, note}`; the payments listed stay the real ones.
+
+### The Stripe calls behind verify, history and lookup (`stripe_calls`)
+
+Verify (each `merchants[]` entry and, all of them in order, top level), `GET /api/history/{slug}` and
+`GET /api/merchants/lookup` carry `stripe_calls`: every request Leash made to Stripe for that answer, in
+the order made (`src/leash/stripe_rail/calls.py`, recorded at `StripeClient._trace`).
+
+```
+{"step", "method", "path", "params", "status", "ms", "response", "dashboard_url", "mode": "live" | "sim"}
+```
+
+- `step`, plain words: "Find Bottega Rossi among your Stripe merchants" (`GET /v1/customers?email=`),
+  "Read your past payments to it" (`GET /v1/payment_intents?customer=`), "Ask Stripe for its bank account
+  (IBAN)" (`POST /v1/customers/{id}/funding_instructions`; on a cold cache also the customer lookup and the
+  `reconciliation_mode=manual` update before it), "Read the merchant record" (`GET
+  /v1/payment_intents/search`), lookup: `Search your Stripe merchants for "<name>"`.
+- `params`: the query (GET) or form body (POST) as a dict, keys as Stripe reads them
+  (`bank_transfer[eu_bank_transfer][country]`); a repeated key holds a list. `status`: HTTP status (null:
+  no answer). `ms`: the call's duration.
+- `response`, trimmed: customer `{id, object, name, email}`; list/search `{object, count, has_more, data: first
+  3 rows, next_page (search)}`; funding instructions `{object, currency, bank_transfer: {type, country,
+  financial_addresses: [{type, iban: {iban, bic, account_holder_name, country}}]}}`; PaymentIntent `{id, object,
+  status, amount, currency, created, description, metadata: leash_* keys}`; an error `{error: {type, code,
+  message, param}}`.
+- `dashboard_url`: the object's page when live (null for lists and in sim). Verify and history always ask
+  Stripe (customer and IBAN re-read, never the cache), so the steps are the requests of this answer.
+- The verification stored on the mandate keeps the decision without `stripe_calls`. No credential: the key
+  is only in the Authorization header, which is not recorded, and every entry passes `leash.redact.scrub`.
+
+Live example (2026-12-05, verify of Bottega Rossi; responses shortened):
+
+```
+Find Bottega Rossi among your Stripe merchants  GET  /v1/customers {email: leash-demo+bottega-rossi@example.com, limit: 10}  200  397 ms  list, count 1: cus_VkkaOGoNgq46tP
+Read your past payments to it                   GET  /v1/payment_intents {customer: cus_VkkaOGoNgq46tP, limit: 100}           200  751 ms  list, count 29
+Ask Stripe for its bank account (IBAN)          POST /v1/customers/cus_VkkaOGoNgq46tP/funding_instructions {funding_type: bank_transfer, currency: eur, ...}  200  257 ms  iban IE58...1174
+Read the merchant record                        GET  /v1/payment_intents/search {query: metadata['merchant']:'bottega-rossi' AND status:'succeeded'}  200  414 ms  search_result, count 14
+```
 
 ### Step 3: `POST /api/mandate/{id}/approve`
 

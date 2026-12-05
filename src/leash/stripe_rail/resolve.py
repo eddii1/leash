@@ -32,7 +32,7 @@ from typing import Any
 
 from leash import registry
 from leash.shops.catalog import make_iban
-from leash.stripe_rail import history
+from leash.stripe_rail import calls, history
 from leash.stripe_rail.api import DASHBOARD, StripeClient, StripeError
 
 # What the CHANGED simulation pretends Stripe now gives: a valid-format Irish IBAN ending 9999, so the screen
@@ -154,6 +154,13 @@ def lookup(rail: Any, phrase: str) -> dict[str, Any]:
     """A merchant name the directory does not know, looked up at Stripe: candidates, or why not.
     The shape of one `merchants` entry of the verify response, with `slug` null and `candidates`."""
     item = _unresolved(phrase)
+    with calls.recording(rail.mode) as made:
+        item["stripe_calls"] = made
+        with calls.step(f"Search your Stripe merchants for \"{phrase}\""):
+            return _lookup(rail, phrase, item)
+
+
+def _lookup(rail: Any, phrase: str, item: dict[str, Any]) -> dict[str, Any]:
     try:
         cands = search_candidates(rail.client, phrase, rail.user)
     except StripeError as e:
@@ -172,12 +179,22 @@ def lookup(rail: Any, phrase: str) -> dict[str, Any]:
 
 
 def _unresolved(phrase: str) -> dict[str, Any]:
-    return {"slug": None, "name": phrase, "named_as": phrase, "matched": None, "your_history": None, "stripe": None,
+    return {"stripe_calls": [], "slug": None, "name": phrase, "named_as": phrase, "matched": None, "your_history": None, "stripe": None,
             "merchant_record": None, "needs_confirmation": False, "hold_reason": None, "candidates": [],
             "simulated": None}
 
 
 # ---------- a directory merchant: history, Stripe, record ---------------------------------------------
+
+# The plain step names of the Stripe calls behind verify and history (`stripe_calls[].step`).
+PAST_STEP = "Read your past payments to it"
+IBAN_STEP = "Ask Stripe for its bank account (IBAN)"
+RECORD_STEP = "Read the merchant record"
+
+
+def find_step(name: str) -> str:
+    return f"Find {name} among your Stripe merchants"
+
 
 def verify_merchant(rail: Any, slug: str, *, named_as: str | None = None, matched: str = "named",
                     simulate_changed: bool = False) -> dict[str, Any]:
@@ -186,19 +203,30 @@ def verify_merchant(rail: Any, slug: str, *, named_as: str | None = None, matche
     "inferred" (the compiler matched it without the user naming it exactly: needs confirmation)."""
     m = registry.by_slug(slug)
     name = m.name if m else slug
+    with calls.recording(rail.mode) as made:
+        item = _verify(rail, slug, name, named_as=named_as, matched=matched, simulate_changed=simulate_changed)
+    item["stripe_calls"] = made
+    return item
+
+
+def _verify(rail: Any, slug: str, name: str, *, named_as: str | None, matched: str,
+            simulate_changed: bool) -> dict[str, Any]:
     item = _unresolved(named_as or name) | {"slug": slug, "name": name, "matched": matched}
 
     # 1. your history, before anything is created at Stripe
     try:
-        customer = rail.existing_customer(slug)
-        payments = history.read_payments(rail.client, customer, merchant=slug) if customer else []
+        with calls.step(find_step(name)):
+            customer = rail.existing_customer(slug, refresh=True)
+        with calls.step(PAST_STEP):
+            payments = history.read_payments(rail.client, customer, merchant=slug) if customer else []
         read_error = None
     except StripeError as e:
         payments, read_error = [], str(e)
 
     # 2. Stripe: who to pay
     try:
-        acct = rail.merchant_account(slug, refresh=True)
+        with calls.step(IBAN_STEP):
+            acct = rail.merchant_account(slug, refresh=True)
     except StripeError as e:
         item["hold_reason"] = f"Stripe did not give {name}'s payment details ({e.message}). Leash will not guess a payee."
         return item
@@ -219,7 +247,8 @@ def verify_merchant(rail: Any, slug: str, *, named_as: str | None = None, matche
                                           "IBAN: make one paid run first.")
 
     # 3. the merchant's record at Stripe (all payers)
-    item["merchant_record"] = history.merchant_record(rail.client, slug, acct.name)
+    with calls.step(RECORD_STEP):
+        item["merchant_record"] = history.merchant_record(rail.client, slug, acct.name)
 
     item["hold_reason"] = hist.hold_reason
     item["needs_confirmation"] = hist.needs_confirmation or (matched == "inferred" and not hist.needs_override)

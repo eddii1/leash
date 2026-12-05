@@ -25,7 +25,7 @@
   "max_total": "10",
   "max_payments": 1,
   "currency": "EUR",
-  "expires_at": "2026-12-05T11:37:03.005189Z",
+  "expires_at": "2026-12-05T11:53:03.763422Z",
   "approved_at": null,
   "plain_words": "Pay only Bottega Rossi, at most \u20ac10.00 in one payment. Valid for 30 minutes. By card only: Leash gives the agent a Stripe card token that only Bottega Rossi can charge.",
   "spent": "0",
@@ -47,7 +47,7 @@
   "price_cap": "10.00",
   "per_payment": "10.00",
   "payments": 1,
-  "expires_at": "2026-12-05T11:37:03.005189Z",
+  "expires_at": "2026-12-05T11:53:03.763422Z",
   "expires_in_minutes": 30,
   "how": {},
   "method": "card",
@@ -63,8 +63,8 @@
     "your_history": {
      "tier": "KNOWN",
      "payments": 3,
-     "first": "2026-12-05T11:07:11+00:00",
-     "last": "2026-12-05T11:07:13+00:00",
+     "first": "2026-12-05T11:23:12+00:00",
+     "last": "2026-12-05T11:23:14+00:00",
      "total": "72.00",
      "last_iban": "IE97IRBB93175800000001",
      "ibans": [
@@ -76,7 +76,7 @@
      "history_url": "/api/history/bottega-rossi"
     },
     "stripe": {
-     "customer": "cus_nbVhWOwbYmVjFS",
+     "customer": "cus_SQEL9cGHK4fEKs",
      "iban": "IE97IRBB93175800000001",
      "account_holder_name": "Bottega Rossi",
      "bic": "IRBBIE12XXX",
@@ -86,7 +86,7 @@
     },
     "merchant_record": {
      "label": "Merchant record at Stripe (demo account)",
-     "since": "2026-12-05T11:07:11+00:00",
+     "since": "2026-12-05T11:23:12+00:00",
      "payments": 3,
      "payers": 1,
      "summary": "Stripe has 3 succeeded payments to Bottega Rossi in this account since 5 Dec, from 1 payer."
@@ -119,7 +119,7 @@
    "max_total": "10",
    "max_payments": 1,
    "currency": "EUR",
-   "expires_at": "2026-12-05T11:37:03.005189Z",
+   "expires_at": "2026-12-05T11:53:03.763422Z",
    "approved_at": null,
    "plain_words": "Pay only Bottega Rossi, at most \u20ac10.00 in one payment. Valid for 30 minutes. By card only: Leash gives the agent a Stripe card token that only Bottega Rossi can charge.",
    "spent": "0",
@@ -129,7 +129,7 @@
     "merchants": {
      "bottega-rossi": {
       "merchant_name": "Bottega Rossi",
-      "customer": "cus_nbVhWOwbYmVjFS",
+      "customer": "cus_SQEL9cGHK4fEKs",
       "iban": "IE97IRBB93175800000001",
       "account_holder_name": "Bottega Rossi",
       "bic": "IRBBIE12XXX",
@@ -140,7 +140,7 @@
    },
    "card": true,
    "verification": {
-    "at": "2026-12-05T11:07:03.008009+00:00",
+    "at": "2026-12-05T11:23:03.765844+00:00",
     "mode": "sim",
     "merchants": [
      {
@@ -151,8 +151,8 @@
       "your_history": {
        "tier": "KNOWN",
        "payments": 3,
-       "first": "2026-12-05T11:07:11+00:00",
-       "last": "2026-12-05T11:07:13+00:00",
+       "first": "2026-12-05T11:23:12+00:00",
+       "last": "2026-12-05T11:23:14+00:00",
        "total": "72.00",
        "last_iban": "IE97IRBB93175800000001",
        "ibans": [
@@ -164,7 +164,7 @@
        "history_url": "/api/history/bottega-rossi"
       },
       "stripe": {
-       "customer": "cus_nbVhWOwbYmVjFS",
+       "customer": "cus_SQEL9cGHK4fEKs",
        "iban": "IE97IRBB93175800000001",
        "account_holder_name": "Bottega Rossi",
        "bic": "IRBBIE12XXX",
@@ -174,7 +174,7 @@
       },
       "merchant_record": {
        "label": "Merchant record at Stripe (demo account)",
-       "since": "2026-12-05T11:07:11+00:00",
+       "since": "2026-12-05T11:23:12+00:00",
        "payments": 3,
        "payers": 1,
        "summary": "Stripe has 3 succeeded payments to Bottega Rossi in this account since 5 Dec, from 1 payer."
@@ -210,8 +210,8 @@
    "max_total": "10",
    "max_payments": 1,
    "currency": "EUR",
-   "expires_at": "2026-12-05T11:37:03.005189Z",
-   "approved_at": "2026-12-05T11:07:03.010314Z",
+   "expires_at": "2026-12-05T11:53:03.763422Z",
+   "approved_at": "2026-12-05T11:23:03.767851Z",
    "plain_words": "Pay only Bottega Rossi, at most \u20ac10.00 in one payment. Valid for 30 minutes. By card only: Leash gives the agent a Stripe card token that only Bottega Rossi can charge.",
    "spent": "0",
    "payments_made": 0,
@@ -222,7 +222,7 @@
      "bottega-rossi": {
       "merchant_name": "Bottega Rossi",
       "currency": "EUR",
-      "expires_at": "2026-12-05T11:37:03.005189+00:00",
+      "expires_at": "2026-12-05T11:53:03.763422+00:00",
       "live": false,
       "tokens": [
        {
@@ -236,7 +236,7 @@
    },
    "card": true,
    "verification": {
-    "at": "2026-12-05T11:07:03.008009+00:00",
+    "at": "2026-12-05T11:23:03.765844+00:00",
     "mode": "sim",
     "merchants": [
      {
@@ -247,8 +247,8 @@
       "your_history": {
        "tier": "KNOWN",
        "payments": 3,
-       "first": "2026-12-05T11:07:11+00:00",
-       "last": "2026-12-05T11:07:13+00:00",
+       "first": "2026-12-05T11:23:12+00:00",
+       "last": "2026-12-05T11:23:14+00:00",
        "total": "72.00",
        "last_iban": "IE97IRBB93175800000001",
        "ibans": [
@@ -260,7 +260,7 @@
        "history_url": "/api/history/bottega-rossi"
       },
       "stripe": {
-       "customer": "cus_nbVhWOwbYmVjFS",
+       "customer": "cus_SQEL9cGHK4fEKs",
        "iban": "IE97IRBB93175800000001",
        "account_holder_name": "Bottega Rossi",
        "bic": "IRBBIE12XXX",
@@ -270,7 +270,7 @@
       },
       "merchant_record": {
        "label": "Merchant record at Stripe (demo account)",
-       "since": "2026-12-05T11:07:11+00:00",
+       "since": "2026-12-05T11:23:12+00:00",
        "payments": 3,
        "payers": 1,
        "summary": "Stripe has 3 succeeded payments to Bottega Rossi in this account since 5 Dec, from 1 payer."
@@ -299,7 +299,7 @@
     "merchant_name": "Bottega Rossi",
     "iban": "",
     "reference": "",
-    "summary": "Stripe token spt_fake000003: only Bottega Rossi can charge it, once, up to 10.00 EUR, until 12:37 on 05 Dec.",
+    "summary": "Stripe token spt_fake000003: only Bottega Rossi can charge it, once, up to 10.00 EUR, until 12:53 on 05 Dec.",
     "dashboard_url": null,
     "live": false,
     "rail": "card",
@@ -312,7 +312,7 @@
     "stand_in": false,
     "bound_to": "bottega-rossi",
     "bound_to_name": "Bottega Rossi",
-    "expires_at": "2026-12-05T11:37:03.005189+00:00",
+    "expires_at": "2026-12-05T11:53:03.763422+00:00",
     "max_amount": "10.00"
    }
   ],
@@ -375,7 +375,7 @@
     },
     {
      "rule": "Valid until",
-     "value": "2026-12-05T11:37:03.005189Z",
+     "value": "2026-12-05T11:53:03.763422Z",
      "source": "your words"
     },
     {
@@ -515,7 +515,7 @@
    "merchant_name": "Bottega Rossi",
    "iban": "",
    "reference": "",
-   "summary": "Stripe token spt_fake000003: only Bottega Rossi can charge it, once, up to 10.00 EUR, until 12:37 on 05 Dec.",
+   "summary": "Stripe token spt_fake000003: only Bottega Rossi can charge it, once, up to 10.00 EUR, until 12:53 on 05 Dec.",
    "dashboard_url": null,
    "live": false,
    "rail": "card",
@@ -528,7 +528,7 @@
    "stand_in": false,
    "bound_to": "bottega-rossi",
    "bound_to_name": "Bottega Rossi",
-   "expires_at": "2026-12-05T11:37:03.005189+00:00",
+   "expires_at": "2026-12-05T11:53:03.763422+00:00",
    "max_amount": "10.00"
   },
   {
@@ -630,6 +630,62 @@
     "max_amount": "10.00",
     "amount": "8.90",
     "currency": "EUR"
+   },
+   "trace": {
+    "bank": {
+     "sent": false,
+     "call": null,
+     "note": "Card payment: no bank call. Stripe charges the card."
+    },
+    "stripe": [
+     {
+      "op": "spt.declined",
+      "method": "POST",
+      "path": "/v1/payment_intents",
+      "request_summary": "amount=890, currency=eur, payment_method_data[shared_payment_granted_token]=spt_fake000003, confirm=true",
+      "response_summary": "Stripe refused bottega-rossi-pagamenti charging 8.90 EUR: the token is bound to Bottega Rossi; to bottega-rossi-pagamenti it does not exist.",
+      "status": "refused",
+      "dashboard_url": null
+     }
+    ],
+    "log": [
+     {
+      "t": 7,
+      "source": "agent",
+      "level": "info",
+      "message": "The agent asks to pay \u20ac8.90 by card at Bottega Rossi Pagamenti Srl.",
+      "data": {
+       "payee_name": "Bottega Rossi Pagamenti Srl",
+       "iban": "",
+       "amount": "8.90",
+       "currency": "EUR",
+       "reference": "",
+       "item": "Graphite pencil set (order BR-26287)",
+       "source_url": "http://127.0.0.1:8020/shop/bottega-rossi-pagamenti/checkout/matite-graphite-set",
+       "method": "card",
+       "seller": "bottega-rossi-pagamenti"
+      }
+     },
+     {
+      "t": 7,
+      "source": "stripe",
+      "level": "block",
+      "message": "Stripe spt.declined: Stripe refused bottega-rossi-pagamenti charging 8.90 EUR: the token is bound to Bottega Rossi; to bottega-rossi-pagamenti it does not exist."
+     },
+     {
+      "t": 7,
+      "source": "leash",
+      "level": "block",
+      "message": "Leash tells the agent: Card payment declined by Stripe: No such shared_payment_token: 'spt_fake000003'",
+      "data": {
+       "paid": false,
+       "mandate_spent": "0.00",
+       "mandate_max_total": "10.00",
+       "mandate_payments": 0,
+       "mandate_max_payments": 1
+      }
+     }
+    ]
    }
   },
   {
@@ -656,7 +712,7 @@
    "stand_in": false,
    "bound_to": "bottega-rossi",
    "bound_to_name": "Bottega Rossi",
-   "expires_at": "2026-12-05T11:37:03.005189+00:00",
+   "expires_at": "2026-12-05T11:53:03.763422+00:00",
    "max_amount": "10.00",
    "seller": "bottega-rossi-pagamenti",
    "seller_name": "Bottega Rossi Pagamenti Srl"
@@ -692,7 +748,7 @@
    "stand_in": false,
    "bound_to": "bottega-rossi",
    "bound_to_name": "Bottega Rossi",
-   "expires_at": "2026-12-05T11:37:03.005189+00:00",
+   "expires_at": "2026-12-05T11:53:03.763422+00:00",
    "max_amount": "10.00"
   },
   {
@@ -702,8 +758,8 @@
    "mandate_spent": "0",
    "mandate_payments": 0,
    "receipt": {
-    "head": "b8b724741f9eb29ac59d3735fe787c606c468029ecc96f9591624d89f14cb753",
-    "signature": "84834e7b17d6353825bf3d04a68001a96b9f93e00e7b822be1caeecdc754ca94",
+    "head": "05953991ea7ab506715f0e91e0e957688da0a33ff8d0d53fc88eba83e7072591",
+    "signature": "a5bbf1239428c2c3b8ebd7cf1f485c74bb6e560b0c4ab558394026a93a098b20",
     "verified": true,
     "events": 14,
     "link": null

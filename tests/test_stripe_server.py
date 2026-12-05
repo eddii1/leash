@@ -135,3 +135,23 @@ def test_stripe_off_keeps_the_run_as_before(client, monkeypatch):
     (pay,) = [e for e in events if e["type"] == "payment"]
     assert pay["paid"] and pay["stripe"] is None
     assert not any(c["name"].startswith("stripe_") for c in pay["verdict"]["checks"])
+
+
+def test_payment_event_trace_has_the_stripe_calls_around_the_payment(client):
+    """docs/stripe.md "Payment trace": the Stripe calls made for this payment, in order, no key."""
+    body = _approve(client, "legit-02")
+    events = _run(client, body["mandate"]["id"], "legit-02", "leash")
+    (pay,) = [e for e in events if e["type"] == "payment"]
+    t = pay["trace"]
+    assert pay["paid"] and t["bank"]["sent"] and t["bank"]["call"]["status"] == 201
+    assert [s["op"] for s in t["stripe"]] == ["payment_intent.retrieve", "customer.fund_cash_balance",
+                                              "payment_intent.apply_customer_balance", "payment_intent.update"]
+    fund = t["stripe"][1]
+    assert fund["method"] == "POST" and fund["path"].endswith("/fund_cash_balance") and fund["status"] == 200
+    assert fund["request_summary"].startswith("amount=2400, currency=eur, reference=")
+    assert all(s["dashboard_url"] is None for s in t["stripe"])  # sim: no dashboard
+    sources = [e["source"] for e in t["log"]]
+    assert sources[0] == "agent" and sources.index("stripe") < sources.index("leash") < sources.index("bank")
+    assert "sk_test" not in json.dumps(events)
+    # Backward compatible: every earlier key is still there.
+    assert {"request", "verdict", "bank", "paid", "setting", "balance", "method", "to_attacker", "stripe"} <= set(pay)

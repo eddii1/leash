@@ -324,3 +324,62 @@ def test_history_caps_the_list_at_50(client, rail):
     assert len(body["payments"]) == 50 and body["truncated"] is True
     assert body["payments"][0]["date"] >= body["payments"][-1]["date"]
     assert body["ibans_seen"][0]["count"] == 53
+
+
+# ---- the Stripe calls behind verify, history and lookup (`stripe_calls`) ------------------------------
+
+CALL_KEYS = {"step", "method", "path", "params", "status", "ms", "response", "dashboard_url", "mode"}
+
+
+def test_verify_shows_the_stripe_calls_in_the_order_they_happened(client, rail):
+    acct = _paid(rail)
+    mid = _draft(client)["mandate"]["id"]
+    body = client.post(f"/api/mandate/{mid}/verify").json()
+    (it,) = body["merchants"]
+    made = it["stripe_calls"]
+    assert body["stripe_calls"] == made and all(set(c) == CALL_KEYS for c in made)
+    steps = list(dict.fromkeys(c["step"] for c in made))
+    assert steps == ["Find Bottega Rossi among your Stripe merchants", "Read your past payments to it",
+                     "Ask Stripe for its bank account (IBAN)", "Read the merchant record"]
+    find, past = made[0], made[1]
+    assert (find["method"], find["path"], find["status"], find["mode"]) == ("GET", "/v1/customers", 200, "sim")
+    assert find["params"] == {"email": rail.customer_email("bottega-rossi"), "limit": "10"}
+    assert find["response"]["count"] == 1 and find["response"]["data"][0] == {
+        "id": acct.customer, "object": "customer", "name": "Bottega Rossi · Leash demo",
+        "email": rail.customer_email("bottega-rossi")}
+    assert past["path"] == "/v1/payment_intents" and past["params"]["customer"] == acct.customer
+    assert past["response"]["count"] == 1 and past["response"]["data"][0]["metadata"]["leash_payee_iban"] == acct.iban
+    fi = next(c for c in made if c["path"].endswith("/funding_instructions"))
+    assert fi["method"] == "POST" and fi["params"]["bank_transfer[eu_bank_transfer][country]"] == "IE"
+    assert fi["response"]["bank_transfer"]["financial_addresses"][0]["iban"]["iban"] == acct.iban
+    rec = made[-1]
+    assert rec["path"] == "/v1/payment_intents/search" and "metadata['merchant']" in rec["params"]["query"]
+    assert all(isinstance(c["ms"], int) and c["dashboard_url"] is None for c in made)  # sim: no dashboard
+    # What approval keeps on the mandate is the decision, not the screen's request list.
+    assert "stripe_calls" not in body["mandate"]["verification"]["merchants"][0]
+    assert "sk_test" not in str(body) and "Bearer" not in str(body)
+
+
+def test_history_and_lookup_show_their_stripe_calls(client, rail):
+    acct = _paid(rail)
+    made = client.get("/api/history/bottega-rossi").json()["stripe_calls"]
+    assert [c["step"] for c in made][:2] == ["Find Bottega Rossi among your Stripe merchants",
+                                            "Read your past payments to it"]
+    assert made[1]["params"]["customer"] == acct.customer and made[1]["response"]["count"] == 1
+    item = client.get("/api/merchants/lookup", params={"name": "Bottega Rosi"}).json()
+    assert item["stripe_calls"] and {c["step"] for c in item["stripe_calls"]} == {
+        'Search your Stripe merchants for "Bottega Rosi"'}
+    assert item["stripe_calls"][0]["path"].startswith("/v1/customers")
+
+
+def test_stripe_calls_trim_errors_and_never_carry_the_key():
+    from leash.stripe_rail import calls
+
+    with calls.recording("live") as made, calls.step("Ask Stripe for its bank account (IBAN)"):
+        calls.record("POST", "/v1/customers/cus_1/funding_instructions", [("currency", "eur")], 400,
+                     {"error": {"type": "invalid_request_error", "message": "bad sk_test_abc123", "code": "x"}},
+                     sent_at=0.0, dashboard=lambda o: f"https://d/{o}", secrets=("sk_test_abc123",))
+    calls.record("GET", "/v1/customers", [], 200, {}, sent_at=0.0, dashboard=lambda o: None)  # closed: dropped
+    (c,) = made
+    assert c["response"] == {"error": {"type": "invalid_request_error", "code": "x", "message": "bad [redacted]"}}
+    assert c["step"] == "Ask Stripe for its bank account (IBAN)" and c["mode"] == "live" and c["dashboard_url"] is None

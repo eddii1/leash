@@ -10,6 +10,39 @@ window.LeashMock = (() => {
   const drafts = {};
   let n = 0;
 
+  // The Stripe calls a real verify / history makes, shaped like the server's `stripe_calls`.
+  function mockCalls(item, which) {
+    const st = item.stripe || {}, h = item.your_history || {}, cus = st.customer || "cus_mock";
+    const iban = st.iban || "";
+    const piN = h.payments || 0;
+    const pis = Array.from({ length: piN }, (_, i) => ({ id: `pi_mock${i}`, amount: 2400, currency: "eur", status: "succeeded",
+      metadata: { merchant: item.slug, order_ref: `BR-5${3190 + i}` } }));
+    const calls = {
+      stripe: [
+        { step: "Find the shop's Stripe customer", method: "GET", path: "/v1/customers/search", params: { query: `metadata['merchant']:'${item.slug}'`, limit: 1 },
+          status: 200, ms: 212, response: { object: "search_result", data: [{ id: cus, object: "customer", name: item.name, metadata: { merchant: item.slug } }], has_more: false },
+          dashboard_url: null, mode: "sim", result: `found ${item.name} (${cus})` },
+        { step: "Read the bank account Stripe holds for it", method: "POST", path: `/v1/customers/${cus}/funding_instructions`,
+          params: { bank_transfer: { type: "eu_bank_transfer", eu_bank_transfer: { country: "IE" } }, currency: "eur", funding_type: "bank_transfer" },
+          status: 200, ms: 187, response: { object: "funding_instructions", bank_transfer: { financial_addresses: [{ type: "iban", iban: { iban, bic: st.bic, account_holder_name: st.account_holder_name, country: "IE" } }] } },
+          dashboard_url: null, mode: "sim", result: `IBAN ${iban.slice(0, 4)} … ${iban.slice(-4)}` },
+      ],
+      hist: [
+        { step: "Your past payments to this shop", method: "GET", path: "/v1/payment_intents/search",
+          params: { query: `customer:'cus_you' AND metadata['merchant']:'${item.slug}'`, limit: 100 }, status: 200, ms: 341,
+          response: { object: "search_result", data: pis, has_more: false }, dashboard_url: null, mode: "sim",
+          result: piN ? `${piN} payment${piN === 1 ? "" : "s"}` : "no payments" },
+      ],
+      record: [
+        { step: "The shop's record in this Stripe account", method: "GET", path: "/v1/payment_intents/search",
+          params: { query: `metadata['merchant']:'${item.slug}' AND status:'succeeded'`, limit: 100 }, status: 200, ms: 296,
+          response: { object: "search_result", data: Array.from({ length: 14 }, (_, i) => ({ id: `pi_rec${i}`, amount: 1800 + i * 100, status: "succeeded" })), has_more: false },
+          dashboard_url: null, mode: "sim", result: (item.merchant_record || {}).payments != null ? `${item.merchant_record.payments} succeeded payments` : "" },
+      ],
+    };
+    return which ? calls[which] : [...calls.hist, ...calls.stripe, ...calls.record];
+  }
+
   async function install(base, params) {
     tier = (params.get("tier") || "known").toUpperCase();
     const [verify, approve, config] = await Promise.all(["verify", "approve", "config"].map((f) => realFetch(base + f + ".json").then((r) => r.json())));
@@ -89,7 +122,7 @@ window.LeashMock = (() => {
         product, order_ref: ref, payment_intent: `pi_mock${i}${d}`, dashboard_url: null, via: "bank transfer" })) : [];
       return json({ merchant: m.name, tier: t, summary: h.summary, total: h.total, payments,
         ibans_seen: payments.length ? [{ iban: `${iban.slice(0, 2)}..${iban.slice(-4)}`, iban_full: iban, first: day(2), last: day(4), count: payments.length }] : [],
-        source: "Stripe PaymentIntents of your customer for this shop (mock data)" });
+        source: "Stripe PaymentIntents of your customer for this shop (mock data)", stripe_calls: mockCalls(v, "hist") });
     }
     let mm = path.match(/^\/api\/mandate\/([^/]+)\/verify$/);
     if (mm) {
@@ -99,6 +132,7 @@ window.LeashMock = (() => {
       const t = q.get("simulate") === "iban_changed" ? "CHANGED" : tier;
       const item = swap(fx.verify[t] || fx.verify.KNOWN, d.merchant);
       if (t !== "CHANGED") item.simulated = null;
+      item.stripe_calls = mockCalls(item);
       d.verify = item;
       d.mandate.payees = [{ name: d.merchant.name, iban: item.stripe.iban, counterparty_id: null }];
       return json({ merchants: [item], can_approve: !item.hold_reason, stripe_mode: "sim", mandate: d.mandate });

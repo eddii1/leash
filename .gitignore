@@ -4,6 +4,7 @@ __pycache__/
 *.pyc
 .pytest_cache/
 data/traces/live/
+data/traces/investigations/live/
 .DS_Store
 data/.receipt_key
 data/receipts/

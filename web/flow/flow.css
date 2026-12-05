@@ -272,3 +272,102 @@ pre.json { margin: 2px 0 6px; font: 12.5px/1.6 var(--mono); white-space: pre; ov
 .drawer .plink svg { width: 12px; height: 12px; }
 .drawer .pays li.empty { color: var(--mute); font-size: var(--fs-body); padding: 22px 2px; }
 .drawer .hsum p.hold { font-size: var(--fs-small); font-weight: 600; }
+
+/* v4 Rules: the payee IBAN is the one thing that matters on the card. Same blurple chip in the rule and in the JSON. */
+.prow .v .pay { flex-direction: column; align-items: flex-start; gap: 6px; }
+.ibanchip { display: inline-flex; align-items: center; gap: .45em; font: inherit; cursor: pointer; background: var(--stripe-bg); color: var(--stripe-text); border: 1px solid var(--stripe-border); border-radius: var(--radius-sm); padding: .14em .5em; line-height: 1.3; transition: background .15s, border-color .15s, box-shadow .15s; }
+.ibanchip .mono { font-family: var(--mono); font-weight: 600; font-size: calc(var(--fs-body) * .92); letter-spacing: .02em; white-space: nowrap; margin: 0 !important; color: inherit !important; }
+.ibanchip .ic.logo { width: .85em; height: .85em; }
+.ibanchip:hover, .ibanchip:focus-visible { border-color: var(--stripe); background: #E4E2FF; box-shadow: var(--focus); outline: none; }
+.rules-screen .prow[data-g~="iban"] .tags { align-self: flex-start; padding-top: .2em; }
+pre.json .ibanval { color: var(--stripe-text); background: var(--stripe-bg); border: 1px solid var(--stripe-border); border-radius: var(--radius-xs); padding: 0 .3em; font-weight: 600; }
+pre.json .ibanval.pulse { animation: ibanpulse 1.1s ease-out 1; }
+@keyframes ibanpulse { 0% { box-shadow: 0 0 0 0 rgba(99, 91, 255, .9); } 100% { box-shadow: 0 0 0 10px rgba(99, 91, 255, 0); } }
+.jl.g-iban.hl, .jl.g-iban.hot { background: transparent; border-left-color: #A5A0FF; }
+.jl.g-iban.hot { background: rgba(99, 91, 255, .22); }
+/* narrower than ~1200: the JSON panel goes under the card instead of being squeezed off it */
+@media (max-width: 1199px) {
+  .rgrid.withobp { grid-template-columns: minmax(0, 1fr); }
+  .rules-screen .obp { min-height: 360px; }
+}
+@media (max-width: 1439px) { pre.json { font-size: 11.5px; } .jl { padding: 0 6px; } }
+/* content that does not fit scrolls with the screen instead of sliding under the actions */
+.mid { flex-shrink: 0; }
+
+/* v4 Check: "What Leash asked Stripe", one plain line per real call; the full request/response in the drawer */
+.scallhost:empty { display: none; }
+.scalls { margin-top: clamp(12px, 1.8vh, 20px); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-xs); padding: clamp(8px, 1.2vh, 12px) clamp(16px, 1.4vw, 24px); }
+.shead { display: flex; align-items: center; gap: 10px; font-size: var(--fs-label); letter-spacing: var(--ls-label); text-transform: uppercase; font-weight: var(--fw-label); color: var(--stripe-text); }
+.shead .ic.logo { width: 16px; height: 16px; }
+.smode { letter-spacing: 0; text-transform: none; font-weight: 500; color: var(--text-muted); font-size: 13px; margin-left: 4px; }
+.shead .sexp { margin-left: auto; letter-spacing: 0; text-transform: none; font-size: 14px; display: inline-flex; gap: 8px; align-items: center; }
+.slines { display: flex; flex-direction: column; margin-top: 6px; }
+.scl { display: grid; grid-template-columns: 4.2em minmax(0, 1.25fr) minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 5px 0; border-top: 1px solid var(--divider); font-size: clamp(13px, .78vw, 15.5px); }
+.scl.wait { display: none; }
+.scl.in { animation: rise .3s ease-out both; }
+.smeth { justify-self: start; font-family: var(--mono); font-size: 11.5px; font-weight: 700; padding: 1px 7px; border-radius: var(--radius-xs); background: var(--ok-bg); color: var(--ok-text); }
+.smeth.m-post { background: var(--stripe-bg); color: var(--stripe-text); }
+.smeth.m-delete { background: var(--bad-bg); color: var(--bad-text); }
+.spath { font-family: var(--mono); color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sres { color: var(--text-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sres.bad, .sst.bad { color: var(--bad-text); }
+.sst { font-family: var(--mono); font-size: 12.5px; color: var(--text-muted); white-space: nowrap; text-align: right; }
+.smore { border-top: 1px solid var(--divider); padding-top: 5px; font-size: 14px; }
+.smore .link { font-size: 14px; }
+/* check screen stays one screen: the strip replaces some of the cards' height */
+.check:has(.scalls) .ck { min-height: clamp(220px, 28vh, 320px); }
+/* drawer list */
+.scallist { display: flex; flex-direction: column; gap: 8px; }
+.scallist > .label { display: flex; align-items: baseline; gap: 6px; margin-bottom: 2px; }
+.scall { border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); overflow: hidden; }
+.scall > summary { list-style: none; cursor: pointer; padding: 2px 12px; }
+.scall > summary::-webkit-details-marker { display: none; }
+.scall > summary:hover { background: var(--surface-hover); }
+.scall .scl { border-top: 0; grid-template-columns: 3.8em minmax(0, 1fr) auto; grid-template-areas: "m p s" "m r r"; row-gap: 0; padding: 6px 0; }
+.scall .scl .smeth { grid-area: m; align-self: start; margin-top: 2px; }
+.scall .scl .spath { grid-area: p; }
+.scall .scl .sres { grid-area: r; white-space: normal; }
+.scall .scl .sst { grid-area: s; }
+.scode { background: var(--code-bg); color: var(--code-text); padding: 10px 14px 12px; display: flex; flex-direction: column; gap: 4px; }
+.scode .sstep { font-size: 14px; font-weight: 600; color: var(--white); }
+.scode .spart { font-size: 11.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--code-muted); font-weight: 600; margin-top: 6px; }
+.scode pre.json { margin: 0; font-size: 12px; max-height: 280px; overflow: auto; }
+.scode .jl { padding: 0; border-left: 0; }
+.sopen { align-self: flex-start; margin-top: 8px; color: #C9C6FF; font-weight: 600; font-size: 14px; text-decoration: none; display: inline-flex; gap: 6px; align-items: center; }
+.sopen:hover { color: var(--white); }
+.sopen svg { width: 12px; height: 12px; }
+
+/* v4 Check: "This demo | In production (Stripe Connect)" */
+.seg { display: inline-flex; align-items: center; gap: 2px; margin-left: 12px; padding: 2px; border-radius: var(--radius-pill); background: var(--surface-sunken); border: 1px solid var(--border); letter-spacing: 0; text-transform: none; }
+.seg button { border: 0; background: transparent; color: var(--text-muted); font-size: 13px; font-weight: 600; padding: 3px 11px; border-radius: var(--radius-pill); cursor: pointer; white-space: nowrap; }
+.seg button:hover { color: var(--text); }
+.seg button.on { background: var(--surface-inverse); color: var(--text-inverse); box-shadow: var(--shadow-xs); }
+.seg kbd { margin: 0 6px 0 4px; font-size: 10.5px; color: var(--text-muted); }
+.scalls.prod { border-color: var(--stripe-border); box-shadow: inset 3px 0 0 var(--stripe), var(--shadow-xs); }
+.sdesign { display: inline-flex; align-self: flex-start; margin: 6px 0 2px; font-size: 12.5px; font-weight: 600; color: var(--warn-text); background: var(--warn-bg-soft); border: 1px dashed var(--warn-border); border-radius: var(--radius-sm); padding: 1px 8px; }
+.sdesign.big { font-size: var(--fs-small); padding: 4px 10px; }
+.sprod { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: clamp(14px, 1.6vw, 28px); }
+.scl.prod { grid-template-columns: 4.2em minmax(0, 1.1fr) minmax(0, 1fr) auto; }
+.sacct { font-family: var(--mono); font-size: 11.5px; color: var(--stripe-text); background: var(--stripe-bg); border: 1px solid var(--stripe-border); border-radius: var(--radius-xs); padding: 0 6px; white-space: nowrap; }
+.sacct b { font-weight: 600; }
+.scl.none { display: block; color: var(--text-muted); }
+.schecks { display: flex; flex-direction: column; margin-top: 6px; }
+.sck-h { font-size: 11.5px; letter-spacing: var(--ls-label); text-transform: uppercase; font-weight: var(--fw-label); color: var(--text-muted); padding: 5px 0; border-top: 1px solid var(--divider); }
+.sck { display: grid; grid-template-columns: 1.1em auto minmax(0, 1fr); gap: 8px; align-items: center; padding: 5px 0; border-top: 1px solid var(--divider); font-size: clamp(13px, .78vw, 15.5px); }
+.sck .ic { width: 1em; height: 1em; color: var(--ok); }
+.sck b { font-weight: 600; white-space: nowrap; }
+.sck span { color: var(--text-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* production drawer */
+.scall .scl.prod { grid-template-columns: 3.8em minmax(0, 1fr) auto; grid-template-areas: "m p a" "m r r"; }
+.scall .scl.prod .sacct { grid-area: a; justify-self: end; }
+.scode .shdr { font-family: var(--mono); font-size: 12px; padding: 2px 8px; margin-top: 4px; border-radius: var(--radius-xs); background: rgba(99, 91, 255, .22); align-self: flex-start; }
+.scode .jl.cmp { background: rgba(255, 203, 142, .16); box-shadow: inset 3px 0 0 var(--code-number); padding-left: 6px; }
+.scode .scheck { display: flex; gap: 8px; align-items: flex-start; margin-top: 8px; font-size: 13.5px; line-height: 1.45; color: var(--code-text); }
+.scode .scheck .ic { width: 15px; height: 15px; color: var(--code-string); flex-shrink: 0; margin-top: 2px; }
+.scode .scheck b { color: var(--white); font-weight: 600; }
+.scode code { font-family: var(--mono); color: var(--code-number); font-size: 12.5px; }
+.sckl { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--border); }
+.sckl li { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; padding: 10px 2px; border-bottom: 1px solid var(--divider); font-size: var(--fs-small); }
+.sckl li b { font-weight: 600; color: var(--text); }
+.sckl li span { color: var(--text-soft); }
+.sckl li code { font-family: var(--mono); font-size: 12.5px; color: var(--text-muted); }

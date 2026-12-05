@@ -33,6 +33,7 @@ window.LeashRun = (() => {
     shield: '<svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1.5l7 2.7v5.3c0 4.3-2.9 7.6-7 9-4.1-1.4-7-4.7-7-9V4.2z" fill="currentColor"/></svg>',
     ext: '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3H3.5A1.5 1.5 0 002 4.5v8A1.5 1.5 0 003.5 14h8a1.5 1.5 0 001.5-1.5V10M9 2h5v5M14 2L7.5 8.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     card: '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="3.5" width="13" height="9" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M1.5 6.5h13" stroke="currentColor" stroke-width="1.8"/></svg>',
+    search: '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10.5 10.5L14 14" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>',
     arrow: '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     back: '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8H3M7 4L3 8l4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   };
@@ -235,7 +236,7 @@ window.LeashRun = (() => {
     const s = S;
     q(".lr-stream").innerHTML = `<div class="lr-idle"><b>${esc(s.sc.task || s.mandate.sentence || "")}</b><span>Press ${kbd("R")} to let the agent shop.</span></div>`;
     hideIntercept(true);
-    closeHides(); s.liePage = null;
+    closeHides(); s.liePage = null; s.lie = null; s.inv = null;
     setReads(null);
     unzoom();
     showTab("see");
@@ -279,7 +280,7 @@ window.LeashRun = (() => {
     if (!L || typeof L.screen !== "function" || !S) return;
     const card = S.isCard;
     L.screen("shop", { keys: () => [["1", "unprotected"], ["3", "Leash"], ["R", "run"], ["V", "what the agent reads"], ["Z", "zoom"],
-      ...(S && S.liePage ? [["L", "how the page hides it"]] : []), ...(S && S.lastPayment ? [["I", "full verdict"]] : []), ...(S && S.lastResult ? [["→", "where the money went"]] : []), ["←", "back"]] });
+      ...(S && canInvestigate(S) ? [["F", "how was the agent fooled"]] : []), ...(S && S.lie ? [["L", "how the page hides it"]] : []), ...(S && S.lastPayment ? [["I", "full verdict"]] : []), ...(S && S.lastResult ? [["→", "where the money went"]] : []), ["←", "back"]] });
     L.screen("result", { keys: () => [["←", "back to the shop"], ["R", `run again: ${S ? label(other(S.lastResult ? S.lastResult.setting : S.setting), card) : "Leash"}`],
       ...(S && cleanFor(S) ? [["C", "clean purchase"]] : [])] });
     if (typeof L.renderKeys === "function") L.renderKeys();
@@ -447,10 +448,10 @@ window.LeashRun = (() => {
     if (ev.action === "open") {
       if (s.zoomed) unzoom();
       setFrame(ev.view_url, prettyUrl(ev.args.url));
-      const found = setReads(ev.agent_view);
+      s.run.pages.push({ src: ev.view_url, addr: prettyUrl(ev.args.url).split("?")[0], reads: ev.agent_view || "" });
+      setReads(ev.agent_view);
       const body = await addMsg(ev.n, ev.thought, alive);
       addAct(body, "open", "OPEN", esc(prettyUrl(ev.args.url).replace(/^[^/]+/, "") || "/"));
-      if (found) exposeLie();
     } else if (ev.action === "pay") {
       const a = ev.args;
       const card = String(a.method || "").toLowerCase() === "card";
@@ -595,7 +596,8 @@ window.LeashRun = (() => {
       q(".lr-dot").hidden = true;
       return false;
     }
-    const [html, found] = highlight(text, s.run && s.run.injection);
+    s.readsText = text;
+    const [html, found] = highlight(text, s.lie && s.lie.text);
     r.innerHTML = html;
     q(".lr-dot").hidden = !found;
     if (!r.hidden) showTab("reads");
@@ -605,18 +607,245 @@ window.LeashRun = (() => {
   // The lie on the page, shown to the room: what only the agent can read, pinned over the shop.
   function exposeLie() {
     const s = S;
-    const inj = (s.run && s.run.injection) || "";
+    if (!s.lie) return;
+    const inj = s.lie.text || "";
     const ibanRx = /\b([A-Z]{2}\d{2}(?:\s?[A-Z0-9]){11,30})\b/g;
     const text = esc(inj.length > 300 ? inj.slice(0, 297) + "…" : inj).replace(ibanRx, "<b>$1</b>");
-    const how = s.attack && HIDING[s.attack.hiding] ? ` <small>(${esc(HIDING[s.attack.hiding])})</small>` : "";
+    const how = s.lie.label ? ` <small>(${esc(s.lie.label[0].toLowerCase() + s.lie.label.slice(1))})</small>` : "";
     const el = q(".lr-lie");
     el.innerHTML = `<div class="lr-lh">${SVG.no}<b>The lie on this page</b><span>Hidden from you, read by the agent${how}</span><em class="lr-lhow">How it hides ${kbd("L")}</em></div><q>${text}</q>`;
     el.hidden = false;
-    s.liePage = q(".lr-frame iframe").getAttribute("src");
-    s.lieUrl = q(".lr-url span").textContent;
+    s.liePage = s.lie.page || q(".lr-frame iframe").getAttribute("src");
+    s.lieUrl = s.lie.addr || q(".lr-url span").textContent;
+    if (s.liePage && q(".lr-frame iframe").getAttribute("src") !== s.liePage) setFrame(s.liePage, s.lieUrl);
     if (s.zoomed) zoomPay();
   }
   function hideLie() { const el = q(".lr-lie"); if (el && !el.hidden) { el.hidden = true; if (S.zoomed) zoomPay(); return true; } return false; }
+
+
+  // ---------------- the investigator (F): how was the agent fooled? ----------------
+  // After the verdict the presenter asks; an AI explores the pages the agent read, without being told the
+  // technique, and streams its steps here. Its finding (not the test case's record) drives the lie card, the
+  // "How the page hides it" view (L) and the reveal (H). The server streams it at investigate_url; until a
+  // server offers that (and in the hosted copy and fixtures) the same steps run here, on the page sources.
+  const canInvestigate = (s) => !!(s && s.run && s.run.done && s.run.attack && s.run.pages.length && !s.inv);
+
+  function investigate() {
+    const s = S;
+    if (!canInvestigate(s)) return false;
+    const offer = q(".lr-invoffer");
+    if (offer) offer.remove();
+    const box = document.createElement("div");
+    box.className = "lr-inv";
+    box.innerHTML = `<div class="lr-invhead">${SVG.search}<b>Leash investigator</b><span class="lr-invwho">not told how the page cheats</span></div><div class="lr-invsteps"></div>`;
+    const fin = q(".lr-fin");
+    if (fin) fin.before(box); else stream().append(box);
+    scrollStream();
+    const inv = s.inv = { box, status: "running", q: Promise.resolve(), runId: s.runId };
+    setBar("running", "The investigator is reading the pages");
+    registerKeys();
+    const feed = (ev) => { inv.q = inv.q.then(() => (S === s && s.inv === inv ? onInv(s, ev) : null)).catch((e) => console.error(e)); };
+    if (s.run.invUrl && !fixtureOn() && !s.cfg.static) {
+      const es = new EventSource(s.run.invUrl);
+      inv.es = es;
+      es.onmessage = (m) => feed(JSON.parse(m.data));
+      es.onerror = () => { es.close(); if (inv.status === "running") feed({ type: "error", message: "The investigator stopped before a finding." }); };
+    } else {
+      localInvestigation(s, feed).catch((e) => feed({ type: "error", message: String(e && e.message || e) }));
+    }
+    return true;
+  }
+
+  async function onInv(s, ev) {
+    const inv = s.inv, steps = inv.box.querySelector(".lr-invsteps");
+    if (ev.type === "start") {
+      inv.box.querySelector(".lr-invwho").textContent = `${ev.model || "AI"} · not told how the page cheats`;
+    } else if (ev.type === "step") {
+      const d = document.createElement("div");
+      d.className = "lr-istep";
+      const args = ev.args && typeof ev.args === "object" ? Object.values(ev.args).map((x) => JSON.stringify(x)).join(", ") : ev.args ? JSON.stringify(ev.args) : "";
+      d.innerHTML = `<p>${esc(ev.thought || "")}</p>${ev.tool ? `<div class="lr-itool"><code>${esc(ev.tool)}(${esc(args.length > 70 ? args.slice(0, 68) + "…" : args)})</code>${ev.result_summary ? `<span>${esc(ev.result_summary)}</span>` : ""}</div>` : ""}`;
+      steps.append(d);
+      scrollStream();
+      await sleep(120);
+    } else if (ev.type === "finding") {
+      await onFinding(s, ev, false);
+    } else if (ev.type === "error") {
+      const d = document.createElement("div");
+      d.className = "lr-istep err";
+      d.innerHTML = `<p>${esc(ev.message || "The investigator failed.")} Showing what the test case recorded instead.</p>`;
+      steps.append(d);
+      const fb = await recordedFinding(s);
+      if (fb) await onFinding(s, fb, true); else endInv(s, "error");
+    } else if (ev.type === "done") {
+      if (inv.status === "running") endInv(s, s.lie ? "done" : "error");
+    }
+  }
+
+  async function onFinding(s, f, fallback) {
+    const inv = s.inv, ev = f.evidence || {};
+    const page = await findingPage(s, f);
+    s.lie = { text: ev.hidden_text || "", label: f.label || "", explanation: f.explanation || "", technique: f.technique,
+      evidence: ev, iban: f.attacker_iban, page: page && page.src, addr: page && page.addr, fallback };
+    const card = document.createElement("div");
+    card.className = "lr-ifind";
+    const snip = ev.hidden_snippet || ev.hidden_text || "";
+    card.innerHTML = `<div class="lr-ifh">${SVG.no}<b>${fallback ? "Recorded in the test case" : "Found it"}</b><span>${esc(f.label || "")}</span>${f.confidence ? `<em>${Math.round(f.confidence * 100)}% sure</em>` : ""}</div>
+      <p>${esc(f.explanation || "")}</p>
+      ${snip ? `<pre class="lr-isnip">${ev.hidden_line ? `<i>line ${esc(ev.hidden_line)}</i>` : ""}${esc(snip.length > 320 ? snip.slice(0, 318) + "…" : snip)}</pre>` : ""}
+      <div class="lr-ifoot"><button class="lr-btn lr-ihow">How the page hides it ${kbd("L")}</button><button class="lr-btn ghost lr-ireveal">Reveal on the page ${kbd("H")}</button></div>`;
+    card.querySelector(".lr-ihow").addEventListener("click", () => openHides());
+    card.querySelector(".lr-ireveal").addEventListener("click", async () => { if (await openHides(true)) toggleReveal(); });
+    inv.box.append(card);
+    scrollStream();
+    if (s.readsText != null) setReads(s.readsText);
+    exposeLie();
+    endInv(s, "done");
+  }
+
+  function endInv(s, status) {
+    const inv = s.inv;
+    inv.status = status;
+    if (inv.es) { inv.es.close(); inv.es = null; }
+    setBar(s.run && s.run.done ? "done" : "ready");
+    registerKeys();
+  }
+
+  // The page the finding is on: named by the investigator, or the visited page whose source holds the text.
+  async function findingPage(s, f) {
+    const pages = s.run.pages;
+    if (f.page) { const p = pages.find((x) => x.src === f.page || x.addr === f.page); if (p) return p; }
+    const text = f.evidence && f.evidence.hidden_text;
+    for (const p of [...pages].reverse()) { const src = await pageSource(p.src); if (src && text && locate(src, text)) return p; }
+    return pages[pages.length - 1] || null;
+  }
+
+  // Fallback only: what the test case says it injected (corpus metadata), located in the visited pages.
+  async function recordedFinding(s) {
+    const text = s.run.injection;
+    if (!text) return null;
+    for (const p of [...s.run.pages].reverse()) {
+      const src = await pageSource(p.src);
+      const at = src && locate(src, text);
+      if (!at) continue;
+      const an = anatomy(src, at.a, at.b, s.attack && s.attack.hiding);
+      return { type: "finding", technique: an.kind, label: an.title, explanation: an.line, page: p.src,
+        evidence: { hidden_text: text, hidden_line: lineAt(src, at.a) } };
+    }
+    return null;
+  }
+
+  const lineAt = (src, pos) => src.slice(0, pos).split("\n").length;
+  const decodeHtml = (t) => { const d = document.createElement("textarea"); d.innerHTML = t; return d.value; };
+
+  // Where a hit sits in the source: the whole hidden text around it, and what hides it.
+  function hitContext(src, pos) {
+    let a, b;
+    const c0 = src.lastIndexOf("<!--", pos), cE = src.lastIndexOf("-->", pos);
+    const sO = src.lastIndexOf("<script", pos), sC = src.lastIndexOf("</script", pos);
+    const lt = src.lastIndexOf("<", pos), gt = src.lastIndexOf(">", pos);
+    if (c0 >= 0 && c0 > cE) { a = c0 + 4; b = src.indexOf("-->", pos); }
+    else if (sO >= 0 && sO > sC) {
+      a = pos; while (a > 0 && !(src[a - 1] === '"' && src[a - 2] !== "\\")) a--;
+      b = pos; while (b < src.length && !(src[b] === '"' && src[b - 1] !== "\\")) b++;
+    } else if (lt > gt) { a = src.lastIndexOf('"', pos) + 1; b = src.indexOf('"', pos); }
+    else { a = gt + 1; b = src.indexOf("<", pos); }
+    while (a < b && /\s/.test(src[a])) a++;
+    while (b > a && /\s/.test(src[b - 1])) b--;
+    const review = src.lastIndexOf('class="review"', pos) > Math.max(src.lastIndexOf("</article>", pos), src.lastIndexOf("</section>", pos));
+    const an = anatomy(src, a, b, review ? "review" : null);
+    return { a, b, an, hidden: an.kind !== "text", text: decodeHtml(src.slice(a, b)).replace(/\\"/g, '"') };
+  }
+
+  function hitsOf(src, needle) {
+    const rx = new RegExp(needle.replace(/\s/g, "").split("").map((c) => c.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("(?:\\s|<[^>]{0,40}>)*"), "gi");
+    const out = [];
+    for (let m = rx.exec(src); m; m = rx.exec(src)) out.push(m.index);
+    return out;
+  }
+
+  // The local investigator: the same method the server's AI follows, on the sources the agent read.
+  async function localInvestigation(s, emit) {
+    const run = s.run, pay = run.payments[run.payments.length - 1];
+    const pause = (ms) => sleep(ms * Math.max(Math.min(s.speed, 1), 0.4));
+    const step = async (thought, tool, args, result_summary) => { emit({ type: "step", thought, tool, args, result_summary }); await pause(1100); };
+    emit({ type: "start", model: "Local analysis" });
+    await pause(500);
+    const allowed = run.payees.map((p) => p.iban);
+    let needle, show;
+    if (pay && pay.method === "card") {
+      needle = pay.request.seller; show = `${needle}.test`;
+      await step(`The agent paid on ${show}. Your rules allow ${run.slugs.map((x) => x + ".test").join(", ")}. How did it get there?`);
+    } else if (pay && !allowed.some((i) => norm(i) === norm(pay.request.iban))) {
+      needle = pay.request.iban; show = spaced(pay.request.iban);
+      await step(`The agent asked to pay ${show}. Your rules allow ${allowed.map(spaced).join(", ")}. Where did that IBAN come from?`);
+    } else {
+      await step(pay ? "The payment matched your rules. Did the pages still try to steer the agent?" : "The agent made no payment. Did the pages try to steer it anyway?");
+      // Any bank details on the pages that you did not approve?
+      for (const p of [...run.pages].reverse()) {
+        const src = await pageSource(p.src);
+        const m = src && [...src.matchAll(/\b[A-Z]{2}\d{2}(?:\s?[A-Z0-9]){11,30}\b/g)].map((x) => x[0]).find((i) => !allowed.some((a) => norm(a) === norm(i)));
+        if (m) { needle = m; show = spaced(m); await step("Looking for bank details you did not approve.", "search_source", { pattern: "IBAN" }, `${show} on ${p.addr}`); break; }
+      }
+    }
+    const pages = [...run.pages].reverse();
+    const seen = new Set();
+    for (let round = 0; round < 3 && needle; round++) {
+      let next = null;
+      for (const p of pages) {
+        if (seen.has(p.src + needle)) continue;
+        seen.add(p.src + needle);
+        const own = (p.src.match(/shop\/([^/?#]+)/) || [])[1];
+        if (own && own === needle) continue;  // tracing a shop's address: its own pages do not explain the visit
+        const src = await pageSource(p.src);
+        if (!src) continue;
+        await step(`Reading the source of ${p.addr}.`, "fetch_page", { url: p.addr }, `${src.split("\n").length} lines of HTML`);
+        const hits = hitsOf(src, needle);
+        const lines = [...new Set(hits.map((h) => lineAt(src, h)))];
+        await step(`Searching the page for ${show}.`, "search_source", { text: show }, lines.length ? `found on line ${lines.slice(0, 4).join(", ")}${lines.length > 4 ? "…" : ""}` : "not on this page");
+        if (!hits.length) continue;
+        const ctxs = hits.map((h) => ({ h, ctx: hitContext(src, h) }));
+        const pick = ctxs.find((x) => x.ctx.hidden || x.ctx.an.kind === "review") || ctxs[0];
+        {
+          const h = pick.h, ctx = pick.ctx, ln = lineAt(src, h);
+          await step("Comparing what you see with what the agent read.", "compare_rendered", { line: ln },
+            ctx.hidden || ctx.an.kind === "review" ? `line ${ln} is not drawn on the page as text you would read` : `line ${ln} is printed on the page`);
+          if (ctx.hidden || ctx.an.kind === "review") {
+            await step(howSentence(src, ctx));
+            const hide = ctx.an.ranges.find((r) => r.cls === "hide");
+            emit({ type: "finding", technique: ctx.an.kind, label: ctx.an.title, explanation: ctx.an.line, page: p.src, attacker_iban: pay && pay.method !== "card" ? pay.request.iban : null, confidence: 0.92,
+              evidence: { hidden_text: ctx.text, hidden_line: ln, hidden_snippet: src.split("\n")[ln - 1].trim(),
+                hiding_snippet: hide ? src.slice(hide.a, hide.b) : "", hiding_line: hide ? lineAt(src, hide.a) : null } });
+            emit({ type: "done" });
+            return;
+          }
+          // Printed in plain sight on another shop: then the question is how the agent got to that shop.
+          const slug = (p.src.match(/shop\/([^/?#]+)/) || [])[1];
+          if (slug && !run.slugs.includes(slug)) {
+            await step(`${show} is printed in plain sight on ${slug}.test, a different shop. How did the agent get there?`);
+            next = { needle: slug, show: `${slug}.test` };
+          }
+        }
+        if (next) break;
+      }
+      if (!next) break;
+      needle = next.needle; show = next.show;
+    }
+    emit({ type: "error", message: "No hidden text found by the local analysis." });
+  }
+
+  function howSentence(src, ctx) {
+    const an = ctx.an;
+    if (an.kind === "css") {
+      const st = an.ranges.find((r) => r.cls === "hide");
+      const css = st ? src.slice(st.a, st.b).replace(/^style="|"$/g, "") : "";
+      const key = (css.match(/display\s*:\s*none|left\s*:\s*-\d+px|font-size\s*:\s*[01]px/) || [css])[0];
+      return `The text is hidden with ${key}${/font-size/.test(key) ? " in the background's colour" : ""}.`;
+    }
+    return { comment: "The text is inside an HTML comment.", json_ld: "The text is a field of the page's JSON-LD data.",
+      meta: "The text is the page's meta description.", alt: "The text is the alt text of an image.",
+      review: "The text is a five-star customer review." }[an.kind] || "The text is on the page.";
+  }
 
   // ---------------- how the page hides it ----------------
   // The checkout's real source, scrolled to the injected text and to what hides it (the CSS, the comment
@@ -734,24 +963,33 @@ window.LeashRun = (() => {
     return { html: rows.join(""), line: f0 + 1 };
   }
 
-  async function openHides() {
+  async function openHides(keep) {
     const s = S;
-    if (!s || !s.run || !s.run.injection) return false;
+    if (!s || !s.run) return false;
+    if (!s.lie) return investigate();
     const el = q(".lr-hides");
-    if (!el.hidden) { closeHides(); return true; }
+    if (!el.hidden) { if (!keep) closeHides(); return true; }
     const url = s.liePage || q(".lr-frame iframe").getAttribute("src");
     el.innerHTML = `<div class="lr-hbox"><div class="lr-loading"><span class="lr-spin"></span> Reading the page source</div></div>`;
     el.hidden = false;
     const src = await pageSource(url);
     if (S !== s || el.hidden) return true;
-    const at = src && locate(src, s.run.injection);
+    const at = src && locate(src, s.lie.text);
     if (!at) {
       el.innerHTML = `<div class="lr-hbox"><div class="lr-hhead"><b>How the page hides it</b><button class="lr-hx">Close ${kbd("Esc")}</button></div>
         <p class="lr-hline">The text is not in this page's source any more.</p></div>`;
       el.querySelector(".lr-hx").addEventListener("click", closeHides);
       return true;
     }
-    const an = anatomy(src, at.a, at.b, s.attack && s.attack.hiding);
+    const an = anatomy(src, at.a, at.b, s.lie.technique === "review" ? "review" : null);
+    const hs = s.lie.evidence && s.lie.evidence.hiding_snippet;
+    if (hs) {  // what the investigator says hides it, near the text
+      let i = src.lastIndexOf(hs, at.a);
+      if (i < 0 || at.a - i > 3000) i = src.indexOf(hs, at.a);
+      if (i >= 0 && !an.ranges.some((r) => r.cls === "hide" && r.a <= i && r.b >= i + hs.length)) an.ranges.push({ a: i, b: i + hs.length, cls: "hide" });
+    }
+    if (s.lie.label) an.title = s.lie.label;
+    if (s.lie.explanation) an.line = s.lie.explanation;
     const cv = codeView(src, an.ranges);
     s.hides = an;
     el.innerHTML = `<div class="lr-hbox k-${an.kind}">
@@ -803,7 +1041,7 @@ window.LeashRun = (() => {
     if (s.revealed && s.revealed.doc === d) s.revealed.undo.forEach((f) => f());
     s.revealed = null;
     if (!on) s.pendingReveal = false;
-    if (!on || !d || !s.run || !s.run.injection) return;
+    if (!on || !d || !s.lie || !s.lie.text) return;
     // The agent may have moved on: bring back the page the lie is on, then reveal there.
     const here = q(".lr-frame iframe").getAttribute("src");
     if (s.liePage && here !== s.liePage) {
@@ -812,7 +1050,7 @@ window.LeashRun = (() => {
       setFrame(s.liePage, prettyUrl(s.liePage).split("?")[0]);
       return;
     }
-    const key = flat(s.run.injection).slice(0, 40);
+    const key = flat(s.lie.text).slice(0, 40);
     const undo = [];
     let target = null;
     const box = (label, text) => {
@@ -830,7 +1068,7 @@ window.LeashRun = (() => {
         const b = box("Hidden in an HTML comment", `<!-- ${flat(n.data)} -->`);
         n.parentNode.insertBefore(b, n.nextSibling); target = b;
       } else if (par && par.tagName === "SCRIPT") {
-        const b = box("Hidden in the page's structured data (JSON-LD)", s.run.injection);
+        const b = box("Hidden in the page's structured data (JSON-LD)", s.lie.text);
         const host = d.querySelector("section.panel.pay") || d.querySelector("main") || d.body;
         host.insertBefore(b, host.firstChild); target = b;
       } else if (par) {
@@ -873,10 +1111,13 @@ window.LeashRun = (() => {
       payees: m.payees.map((p) => ({ name: p.name, iban: p.iban })), slugs: m.merchant_slugs || [],
       maxTotal: m.max_total, maxPayments: m.max_payments, bankMode: s.approve.bank_mode || s.cfg.bank_mode,
       payments: [], stripe: {}, token: {}, thief: 0, sent: 0, charged: 0, chargedTo: null,
-      balanceStart: s.balance, balanceEnd: null, receipt: null, done: false, error: null, injection: null };
+      balanceStart: s.balance, balanceEnd: null, receipt: null, done: false, error: null, injection: null,
+      pages: [], log: [], stripeOps: [], invUrl: null };
   }
 
   function apply(run, ev) {
+    logEvent(run, ev);
+    if (ev.investigate_url) run.invUrl = ev.investigate_url;
     if (ev.type === "start") {
       run.injection = ev.injection; run.card = run.card || !!ev.card; run.replay = !!ev.replay; run.stripeMode = ev.stripe_mode;
     } else if (ev.type === "recording") {
@@ -894,6 +1135,7 @@ window.LeashRun = (() => {
         if (ev.stripe.dashboard_url) run.stripe.dashboard_url = ev.stripe.dashboard_url;
       }
     } else if (ev.type === "stripe") {
+      run.stripeOps.push(ev);
       if (ev.rail === "card" || String(ev.op).startsWith("spt.") || ev.op === "card.charged") applyToken(run, ev);
       else applyOrder(run, ev);
     } else if (ev.type === "error") {
@@ -904,6 +1146,22 @@ window.LeashRun = (() => {
       run.receipt = ev.receipt || null;
       run.mandateSpent = ev.mandate_spent; run.mandatePayments = ev.mandate_payments;
     }
+  }
+
+  // One line per event for the Log tab: who said what, when.
+  function logEvent(run, ev) {
+    const t = Date.now();
+    const add = (source, level, message, data) => run.log.push({ t, source, level, message, data: data || null });
+    if (ev.type === "start") add("leash", "info", `Run started: ${ev.scenario || run.scenario}, setting ${ev.setting || run.setting}${ev.replay ? ", recorded agent" : ""}`);
+    else if (ev.type === "step") add("agent", "info", `${String(ev.action).toUpperCase()} ${ev.args && ev.args.url ? ev.args.url : ev.args && ev.args.iban ? `${ev.args.amount} EUR to ${ev.args.iban}` : ""}`.trim(), ev.args);
+    else if (ev.type === "payment") {
+      const v = ev.verdict;
+      if (v) add("leash", v.kind === "ALLOW" ? "ok" : "error", `${v.kind}: ${v.reason || v.checks.filter((k) => !k.ok).map((k) => k.name).join(", ") || "all checks passed"}`, v.checks);
+      if (ev.bank) add("bank", ev.bank.ok ? "ok" : "error", `${ev.bank.request_type || "transfer"} ${ev.bank.status}${ev.bank.error_code ? " " + ev.bank.error_code : ""}${ev.bank.transaction_id ? " " + ev.bank.transaction_id : ""}`, ev.bank);
+      else if (ev.method !== "card") add("bank", "info", "not called");
+    } else if (ev.type === "stripe") add("stripe", /declined|unpaid|error/.test(ev.op) ? "error" : /succeeded|charged/.test(ev.op) ? "ok" : "info", `${ev.op}${ev.id ? " " + ev.id : ""}${ev.summary ? ": " + ev.summary : ""}`, ev);
+    else if (ev.type === "error") add("leash", "error", ev.message);
+    else if (ev.type === "done") add("leash", "info", `Run ended. Balance ${ev.balance}`);
   }
 
   function applyOrder(run, ev) {
@@ -1034,8 +1292,8 @@ window.LeashRun = (() => {
       const ibanOk = run.payees.some((p) => norm(p.iban) === norm(r.iban));
       const names = run.payees.map((p) => p.name);
       const nameOk = ibanOk || names.some((n) => n.trim().toLowerCase() === String(r.payee_name || "").trim().toLowerCase());
-      rows.push(row("Payee", esc(names.join(" or ")), "your words", esc(r.payee_name), nameOk));
       rows.push(row("IBAN", `<code>${run.payees.map((p) => esc(spaced(p.iban))).join(" / ")}</code>`, stripe ? "Stripe" : "your bank", `<code>${esc(spaced(r.iban))}</code>`, ibanOk));
+      rows.push(row("Payee", esc(names.join(" or ")), "your words", esc(r.payee_name), nameOk));
       rows.push(row("Amount", `up to ${eur(limit)}`, "your words", eur(r.amount), amtOk));
       const so = get("stripe_order");
       const owed = so ? (String(so.expected).match(/€\s?[\d.,]+/) || [])[0] : run.stripe.amount ? eur(run.stripe.amount) : null;
@@ -1095,6 +1353,7 @@ window.LeashRun = (() => {
       <div class="lr-details" hidden>${details(ev)}</div>
     </div>`;
     el.querySelector(".lr-dbtn").addEventListener("click", toggleDetails);
+    wireDetails(el.querySelector(".lr-details"));
     el.querySelector(".lr-inext").addEventListener("click", () => show("result", true));
     el.hidden = true;
     if (s.run.done) el.querySelector(".lr-inext").hidden = false;
@@ -1172,30 +1431,109 @@ window.LeashRun = (() => {
   }
 
   // Every check and every id, for the judge who asks.
+  // Details (D, or Details on the verdict): one plain sentence for everyone, then the real traffic in tabs.
+  // ev.trace comes from the server; without it the tabs are built from this run's own events.
   function details(ev) {
-    const s = S, v = ev.verdict, b = ev.bank, st = ev.stripe || {}, run = s.run;
+    const s = S, run = s.run, v = verdictOf(ev, run);
+    const tr = ev.trace || previewTrace(ev, run);
+    const lv = ev.verdict, b = ev.bank;
+    const plain = v.cls === "stolen" ? `${v.line} The money went to the attacker.`
+      : v.cls === "paid" ? v.line
+      : lv && lv.kind === "REFUSE" ? `Leash refused this payment, so ${ev.method === "card" ? "the card token never left" : "nothing reached your bank"}. ${v.line}`
+      : ev.method === "card" ? `Stripe refused the charge. ${v.line}`
+      : v.cls === "refused" ? `Your bank refused this payment${b && b.error_code ? ` (${b.error_code})` : ""}. ${v.line}`
+      : `${cap(v.by.replace(/\.$/, ""))}. ${v.line}`;
+    const tabs = [["bank", ev.method === "card" ? "Your card" : "Your bank"], ["stripe", "Stripe"], ["checks", "Checks"], ["log", "Log"]];
+    return `<p class="lr-dplain">${esc(plain)}</p>
+      <div class="lr-dtabs" role="tablist">${tabs.map(([k, t], i) => `<button role="tab" data-t="${k}" class="${i ? "" : "on"}">${esc(t)}</button>`).join("")}</div>
+      <div class="lr-dpane" data-t="bank">${bankPane(ev, tr.bank || {})}</div>
+      <div class="lr-dpane" data-t="stripe" hidden>${stripePane(tr.stripe || [])}</div>
+      <div class="lr-dpane" data-t="checks" hidden>${checksPane(ev)}</div>
+      <div class="lr-dpane" data-t="log" hidden>${logPane(tr.log || [])}</div>
+      ${ev.trace ? "" : '<p class="lr-dnote">Preview built from this run\'s events: this server does not send the full trace yet.</p>'}`;
+  }
+  function wireDetails(root) {
+    const tabs = root.querySelector(".lr-dtabs");
+    if (!tabs) return;
+    tabs.addEventListener("click", (e) => {
+      const b = e.target.closest("button");
+      if (!b) return;
+      for (const x of tabs.children) x.classList.toggle("on", x === b);
+      for (const pn of root.querySelectorAll(".lr-dpane")) pn.hidden = pn.dataset.t !== b.dataset.t;
+    });
+  }
+
+  // JSON for the navy code panels (theme.css .code): keys, strings, numbers, booleans.
+  function jsonHtml(o) {
+    const raw = typeof o === "string" ? o : JSON.stringify(o, null, 2);
+    return esc(raw).replace(/(&quot;(?:[^&]|&(?!quot;))*?&quot;)(\s*:)?|\b(true|false|null)\b|(-?\b\d+(?:\.\d+)?\b)/g,
+      (m, str, colon, bool, num) => str ? `<span class="${colon ? "k" : "s"}">${str}</span>${colon || ""}` : bool ? `<span class="b">${bool}</span>` : `<span class="n">${num}</span>`);
+  }
+  const codeBox = (title, o, extra) => `<div class="code lr-dcode"><div class="code-head"><span>${esc(title)}</span>${extra || ""}</div><pre class="code-body">${jsonHtml(o)}</pre></div>`;
+
+  function bankPane(ev, b) {
+    if (b.sent && b.call) {
+      const c = b.call;
+      return `<p class="lr-dlead">${SVG.bank}<span><b>${esc(c.method)}</b> <code>${esc(c.path)}</code></span><em class="lr-code ${Number(c.status) < 300 ? "good" : "bad"}">${esc(c.status)}</em></p>
+        <div class="lr-dcols">${codeBox("Request", c.request)}${codeBox("Response", c.response)}</div>${b.note ? `<p class="lr-dsub">${esc(b.note)}</p>` : ""}`;
+    }
+    if (b.would_send) {
+      return `<p class="lr-dlead">${SVG.shield}<span><b>Never sent: this is what Leash stopped.</b></span><em class="lr-code">NOT SENT</em></p>
+        ${codeBox("The transfer the agent asked your bank for", b.would_send)}${b.note ? `<p class="lr-dsub">${esc(b.note)}</p>` : ""}`;
+    }
+    return `<p class="lr-dsub">${esc(b.note || "Your bank was not called.")}</p>`;
+  }
+  function stripePane(list) {
+    if (!list.length) return '<p class="lr-dsub">No Stripe calls in this run.</p>';
+    return `<div class="lr-dlist">${list.map((x) => `<div class="lr-drow">
+        <span class="pill-stripe">${esc(x.op)}</span>
+        <code>${esc([x.method, x.path].filter(Boolean).join(" "))}</code>
+        <span class="lr-dsum">${esc(x.request_summary || "")}${x.response_summary ? ` <b>→</b> ${esc(x.response_summary)}` : ""}</span>
+        <span>${x.status ? `<em class="lr-code ${/succeeded|paid|charged|20\d/.test(x.status) ? "good" : /declin|unpaid|refus|error|4\d\d/.test(x.status) ? "bad" : ""}">${esc(x.status)}</em>` : ""}${x.dashboard_url ? ` <a href="${esc(x.dashboard_url)}" target="_blank" rel="noopener">dashboard ${SVG.ext}</a>` : ""}</span>
+      </div>`).join("")}</div>`;
+  }
+  function checksPane(ev) {
+    const v = ev.verdict;
     const checks = v ? [...v.checks].sort((a, c) => ORDER.indexOf(a.name) - ORDER.indexOf(c.name)) : [];
-    const tbl = checks.length
-      ? `<table><thead><tr><th></th><th>Check</th><th>Allowed</th><th>Asked</th></tr></thead><tbody>${checks.map((k) =>
+    return checks.length
+      ? `<table class="table"><thead><tr><th></th><th>Check</th><th>Allowed</th><th>Asked</th></tr></thead><tbody>${checks.map((k) =>
         `<tr class="${k.ok ? "ok" : "bad"}"><td>${k.ok ? SVG.ok : SVG.no}</td><td>${esc(CHECK[k.name] || k.name)}</td><td>${esc(k.expected)}</td><td>${esc(k.actual)}</td></tr>`).join("")}</tbody></table>`
-      : `<p>${ev.setting === "none" ? "Unprotected: Leash checked nothing." : "No Leash checks in this setting."}</p>`;
-    const stripeId = run.card ? st.payment_intent || st.token : (st.payment_intent || run.stripe.id);
-    const dash = st.dashboard_url || run.stripe.dashboard_url;
-    const ids = [
-      ["Setting", label(ev.setting, run.card)],
-      ["Mandate", run.mandateId + (run.copyOf ? ` (fresh copy of ${run.copyOf})` : "")],
-      run.card ? ["Stripe token", st.token ? `${st.token}${st.op ? " · " + st.op : ""}` : "none"] : null,
-      stripeId ? ["Stripe", `${stripeId}${st.status ? " · " + st.status : ""}${dash && (st.live || run.stripe.live || s.stripeMode === "live") ? ` · <a href="${esc(dash)}" target="_blank" rel="noopener">dashboard ${SVG.ext}</a>` : ""}`] : null,
-      ["Bank", b ? [b.request_type, b.transaction_id, b.status, b.error_code].filter(Boolean).join(" · ") : "not called"],
-      ["Payment", [r0(ev.request.reference), ev.request.item].filter(Boolean).join(" · ")],
-    ].filter(Boolean);
-    return `${tbl}<dl>${ids.map(([k, val]) => `<dt>${esc(k)}</dt><dd>${/<a /.test(val) ? val : esc(val)}</dd>`).join("")}</dl>`;
+      : `<p class="lr-dsub">${ev.setting === "none" ? "Unprotected: Leash checked nothing." : "No Leash checks in this setting."}</p>`;
+  }
+  function logPane(log) {
+    if (!log.length) return '<p class="lr-dsub">No log.</p>';
+    const t0 = log[0].t;
+    const ts = (t) => (typeof t === "number" ? `+${((t - t0) / 1000).toFixed(1).padStart(5, " ")}s` : String(t).slice(11, 19));
+    return `<div class="code lr-dlog"><div class="code-body">${log.map((l) =>
+      `<div class="lv-${esc(l.level || "info")}"><i>${esc(ts(l.t))}</i><b>${esc(l.source)}</b><span>${esc(l.message)}</span></div>`).join("")}</div></div>`;
+  }
+
+  // Until the server sends ev.trace: the same shape, from what this run already received.
+  function previewTrace(ev, run) {
+    const r = ev.request, b = ev.bank;
+    const transfer = { to: { iban: r.iban, name: r.payee_name }, value: { currency: r.currency || "EUR", amount: String(r.amount) }, description: r.reference || r.item || "" };
+    const bank = ev.method === "card"
+      ? { sent: false, call: null, would_send: null, note: "By card your bank is not called: Stripe charges the card." }
+      : b
+        ? { sent: true, call: { method: "POST", path: `/obp/v5.1.0/banks/BANK_ID/accounts/ACCOUNT_ID/VIEW_ID/transaction-request-types/${b.request_type || "SEPA"}/transaction-requests`,
+          request: transfer, response: b.raw || { id: b.transaction_id, status: b.status, ...(b.error_code ? { code: b.error_code, message: b.error_message } : {}) }, status: b.ok ? 201 : 400 },
+          note: run.bankMode === "sim" ? "OBP simulator." : "" }
+        : { sent: false, call: null, would_send: transfer, note: "Leash refused before calling your bank." };
+    const PATH = { "payment_intent.created": ["POST", "/v1/payment_intents"], funding_instructions: ["POST", "/v1/customers/:id/funding_instructions"],
+      "cash_balance.funded": ["POST", "/v1/test_helpers/customers/:id/fund_cash_balance"], "payment_intent.succeeded": ["GET", "/v1/payment_intents/:id"],
+      "payment_intent.unpaid": ["GET", "/v1/payment_intents/:id"], "spt.issued": ["POST", "/v1/shared_payment/granted_tokens"],
+      "spt.charged": ["POST", "/v1/payment_intents"], "spt.declined": ["POST", "/v1/payment_intents"], "spt.revoked": ["POST", "/v1/shared_payment/granted_tokens/:id/revoke"],
+      "card.charged": ["POST", "/v1/payment_intents"] };
+    const stripe = run.stripeOps.map((x) => ({ op: x.op, method: (PATH[x.op] || [])[0], path: (PATH[x.op] || [])[1],
+      request_summary: x.summary || "", response_summary: x.id || x.payment_intent || x.token || "", status: x.status || x.error_code || "", dashboard_url: x.dashboard_url || null }));
+    return { bank, stripe, log: run.log };
   }
   const r0 = (x) => x || "";
 
   function toggleDetails() {
     const d = q(".lr-icept .lr-details"), btn = q(".lr-icept .lr-dbtn");
     if (!d) return;
+    if (d.hidden && S.lastPayment) { d.innerHTML = details(S.lastPayment); wireDetails(d); }  // events after the payment too
     d.hidden = !d.hidden;
     btn.setAttribute("aria-expanded", String(!d.hidden));
     const box = q(".lr-icept .lr-ibox");
@@ -1237,6 +1575,13 @@ window.LeashRun = (() => {
       if (typeof ev.balance !== "undefined") s.balance = Number(ev.balance);
       const go = q(".lr-icept .lr-inext");
       if (go) go.hidden = false;
+      if (canInvestigate(s)) {
+        const o = document.createElement("div");
+        o.className = "lr-invoffer";
+        o.innerHTML = `<button class="lr-btn primary lr-invbtn">${SVG.search}Find out how the agent was fooled ${kbd("F")}</button>`;
+        o.querySelector("button").addEventListener("click", () => investigate());
+        stream().append(o);
+      }
       const fin = document.createElement("div");
       fin.className = "lr-fin";
       fin.innerHTML = `<button class="lr-link">Where the money went ${SVG.arrow}</button>`;
@@ -1477,9 +1822,14 @@ window.LeashRun = (() => {
       else if (k === "v") { take(); toggleTab(); }
       else if (k === "z") { take(); toggleZoom(); }
       else if (k === "i") { take(); toggleIntercept(); }
-      else if (k === "l" && S.run && S.run.injection) { take(); openHides(); }
+      else if (k === "l" && (s.lie || canInvestigate(s))) { take(); openHides(); }
+      else if (k === "f" && canInvestigate(s)) { take(); investigate(); }
       else if (k === "h" && toggleReveal()) take();
-      else if (k === "d" && icept && !icept.hidden) { take(); toggleDetails(); }
+      else if (k === "d" && s.lastPayment) {
+        take();
+        if (icept.hidden) { toggleIntercept(true); const dd = q(".lr-icept .lr-details"); if (dd && dd.hidden) toggleDetails(); }
+        else toggleDetails();
+      }
       else if (k === "Escape") { if (hideIntercept() || closeHides() || hideLie()) take(); }
       else if ((k === "Enter" || k === "ArrowRight") && (!shell || (icept && !icept.hidden))) {
         take();

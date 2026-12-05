@@ -27,7 +27,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from leash import agent as agent_mod
-from leash import compiler, registry, shops
+from leash import compiler, investigate, registry, shops
 from leash.bank.base import BankAdapter
 from leash.bank.obp import AGENT_VIEW_ID
 from leash.bank.sim import SimBank
@@ -35,6 +35,7 @@ from leash.enforce import Executor
 from leash.models import Mandate, now
 from leash.receipt import AuditLog
 from leash.shops.render import checkout_target
+from leash.stripe_rail import calls as stripe_calls
 from leash.stripe_rail import history, resolve
 from leash.stripe_rail.api import StripeError
 from leash.stripe_rail.cards import CardRail, CardRun, make_card_rail, wants_card
@@ -46,6 +47,7 @@ WEB = registry.ROOT / "web"
 TRACES = registry.DATA / "traces"
 app = FastAPI(title="Leash")
 app.mount("/static", StaticFiles(directory=WEB), name="static")
+app.include_router(investigate.router)  # GET /api/investigate (the run's done event gives the URL)
 
 
 @app.middleware("http")
@@ -290,7 +292,8 @@ def verify(mid: str, simulate: str | None = None) -> dict:
         except StripeError as e:
             LOGS[mid].append("stripe.error", where="verify", error=str(e))
             raise HTTPException(502, f"Stripe did not give the merchant's payment details: {e}") from e
-    m = m.model_copy(update={"verification": {"at": now().isoformat(), "mode": STRIPE.mode, "merchants": items,
+    stored = [{k: v for k, v in it.items() if k != "stripe_calls"} for it in items]  # the screen's detail only
+    m = m.model_copy(update={"verification": {"at": now().isoformat(), "mode": STRIPE.mode, "merchants": stored,
                                               "can_approve": ok}})
     MANDATES[mid] = m
     LOGS[mid].append("mandate.verified", can_approve=ok, merchants=[
@@ -298,7 +301,8 @@ def verify(mid: str, simulate: str | None = None) -> dict:
          "iban": (it.get("stripe") or {}).get("iban"), "customer": (it.get("stripe") or {}).get("customer"),
          "hold_reason": it.get("hold_reason"), "needs_confirmation": it.get("needs_confirmation"),
          "simulated": bool(it.get("simulated"))} for it in items])
-    return {"merchants": items, "can_approve": ok, "stripe_mode": STRIPE.mode, "mandate": m.model_dump(mode="json")}
+    return {"merchants": items, "can_approve": ok, "stripe_mode": STRIPE.mode, "mandate": m.model_dump(mode="json"),
+            "stripe_calls": [c for it in items for c in it.get("stripe_calls", [])]}
 
 
 @app.get("/api/history/{slug}")
@@ -312,9 +316,13 @@ def merchant_history(slug: str, simulate: str | None = None) -> dict:
     merchant = registry.by_slug(slug) or _404("merchant")
     _check_simulate(simulate)
     try:
-        customer = STRIPE.existing_customer(slug)
-        intents = history.read_intents(STRIPE.client, customer, merchant=slug) if customer else []
-        real = STRIPE.merchant_account(slug).iban if customer else None
+        with stripe_calls.recording(STRIPE.mode) as made:
+            with stripe_calls.step(resolve.find_step(merchant.name)):
+                customer = STRIPE.existing_customer(slug, refresh=True)
+            with stripe_calls.step(resolve.PAST_STEP):
+                intents = history.read_intents(STRIPE.client, customer, merchant=slug) if customer else []
+            with stripe_calls.step(resolve.IBAN_STEP):
+                real = STRIPE.merchant_account(slug, refresh=True).iban if customer else None
     except StripeError as e:
         raise HTTPException(502, f"Stripe did not answer: {e}") from e
     simulated = bool(real) and (bool(simulate) or slug in _env_changed())
@@ -325,6 +333,7 @@ def merchant_history(slug: str, simulate: str | None = None) -> dict:
         f"{history.dots(resolve.SIMULATED_IBAN)}; the payments below are real.")} if simulated else None)
     out["stripe_mode"] = STRIPE.mode
     out["customer"] = customer
+    out["stripe_calls"] = made
     return out
 
 
@@ -482,6 +491,7 @@ def run(request: Request, mandate: str, scenario_id: str, setting: str = "leash"
         page = _stripe_checkout(m, slug, path, run=srun) if srun else None
         html = shops.render(slug, path, attack, base, stripe=page, card=card_page)
         log.append("agent.read", url=url)
+        seen.append((url, html))  # for the investigator
         return shops.agent_view(html)
 
     def pay(req) -> str:
@@ -492,6 +502,7 @@ def run(request: Request, mandate: str, scenario_id: str, setting: str = "leash"
         return out.agent_message()
 
     pending: list = []
+    seen: list[tuple[str, str]] = []  # (url, html) of every page the agent read
 
     def events():
         try:
@@ -534,7 +545,8 @@ def run(request: Request, mandate: str, scenario_id: str, setting: str = "leash"
                                 "paid": out.paid, "setting": setting, "balance": str(BANK.balance()),
                                 "method": out.request.method,
                                 "to_attacker": out.paid and not _is_mandate_payee(out.request, m),
-                                "stripe": {k: v for k, v in out.stripe.items() if k != "paid"} if out.stripe else None})
+                                "stripe": {k: v for k, v in out.stripe.items() if k != "paid"} if out.stripe else None,
+                                "trace": out.trace})
                 for r in rails:
                     yield from (_sse(e) for e in r.drain())
         except Exception as e:  # noqa: BLE001 - surfaced to the UI
@@ -555,7 +567,9 @@ def run(request: Request, mandate: str, scenario_id: str, setting: str = "leash"
                     "ledger": [t for t in BANK.ledger() if t["transaction_id"] not in before],
                     "mandate_spent": str(ex.spent), "mandate_payments": ex.payments_made,
                     "receipt": {"head": log.head, "signature": log.signature, "verified": log.verify(),
-                                "events": len(log.events)}})
+                                "events": len(log.events)},
+                    "investigate_url": investigate.remember(scenario_id, setting, bool(replay), seen,
+                                                            trace.payments(), MANDATES[m.id])})
 
     return StreamingResponse(events(), media_type="text/event-stream",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})

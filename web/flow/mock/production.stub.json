@@ -1,0 +1,41 @@
+{
+  "title": "In production (Stripe Connect)",
+  "note": "Stub until flow/production.json lands: each shop is a connected account on Leash's platform, so Leash reads Stripe's verified record of it instead of anything the shop's pages say.",
+  "calls": [
+    {
+      "step": "Is this shop an active, verified Stripe account?",
+      "method": "GET",
+      "path": "/v1/accounts/acct_1BottegaRossi",
+      "headers": {},
+      "params": {},
+      "response_example": {"id": "acct_1BottegaRossi", "object": "account", "business_profile": {"name": "Bottega Rossi", "url": "https://bottegarossi.example"}, "charges_enabled": true, "payouts_enabled": true, "requirements": {"disabled_reason": null}},
+      "checks": [{"name": "Shop is verified", "field": "charges_enabled", "compare_to": "true", "stops": "a shop Stripe has not verified or has disabled"}],
+      "doc_url": "https://docs.stripe.com/api/accounts/retrieve"
+    },
+    {
+      "step": "Your past payments to this shop",
+      "method": "GET",
+      "path": "/v1/payment_intents/search",
+      "headers": {"Stripe-Account": "acct_1BottegaRossi"},
+      "params": {"query": "customer:'cus_you' AND status:'succeeded'", "limit": 100},
+      "response_example": {"object": "search_result", "data": [{"id": "pi_3Q", "amount": 2400, "currency": "eur", "status": "succeeded", "on_behalf_of": "acct_1BottegaRossi"}], "has_more": false},
+      "checks": [{"name": "Known shop", "field": "on_behalf_of", "compare_to": "the account you paid before", "stops": "a look-alike shop you never paid"}],
+      "doc_url": "https://docs.stripe.com/api/payment_intents/search"
+    },
+    {
+      "step": "Pay only that account, only that amount",
+      "method": "POST",
+      "path": "/v1/payment_intents",
+      "headers": {},
+      "params": {"amount": 2400, "currency": "eur", "transfer_data": {"destination": "acct_1BottegaRossi"}},
+      "response_example": {"id": "pi_3R", "status": "requires_confirmation", "amount": 2400, "transfer_data": {"destination": "acct_1BottegaRossi"}},
+      "checks": [{"name": "Destination is bound", "field": "destination", "compare_to": "the account you approved", "stops": "a payee swapped by the page"}],
+      "doc_url": "https://docs.stripe.com/connect/destination-charges"
+    }
+  ],
+  "checks_summary": [
+    {"name": "Shop is verified", "plain": "The shop is an active Stripe account, not a name on a web page.", "source": "GET /v1/accounts/{id}"},
+    {"name": "Known shop", "plain": "You paid this exact account before.", "source": "GET /v1/payment_intents/search"},
+    {"name": "Destination is bound", "plain": "Money can only go to the account you approved.", "source": "POST /v1/payment_intents"}
+  ]
+}

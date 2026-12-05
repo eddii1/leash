@@ -573,6 +573,6 @@ def test_binding_calls_carry_no_credential(obp: FakeObp, bank: ObpBank) -> None:
 
 
 def test_scrub_drops_secret_keys_and_redacts_known_values() -> None:
-    from leash.bank.obp import scrub
+    from leash.redact import scrub
     out = scrub({"a": "the pw-owner here", "Token": "t", "x": [{"consumer_key": "c"}], "n": 1}, ("pw-owner",))
     assert out == {"a": "the [redacted] here", "x": [{}], "n": 1}

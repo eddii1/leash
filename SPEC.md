@@ -37,7 +37,7 @@ shop hijacks the agent; the payment still cannot reach the attacker.
 | Path | What |
 |---|---|
 | `src/leash/models.py` | Shared types. Do not change without updating this spec. `Mandate.verification` (optional, set by verify: what the user reviewed, `docs/stripe.md`). `Mandate.stripe` (optional, set at verify): `{"mode", "merchants": {slug: {customer, iban, account_holder_name, bic, directory_iban, dashboard_url}}}`. `StripeFacts` / `StripeMerchantFact` / `StripeOrderFact`: what Stripe says, passed to `guard.check(stripe=...)`. Card rail: `Mandate.card` (set only from the user's words), `PaymentRequest.method` (`bank_transfer` default, or `card`) and `PaymentRequest.seller` (the shop slug of the checkout the agent pays on); `Mandate.stripe.spt` describes the issued tokens. |
-| `src/leash/stripe_rail/` | Stripe bank-transfer rail (`api.py`, `fake.py`, `rail.py`), merchant verification before approval (`history.py`: KNOWN / NEW / CHANGED; `resolve.py`: Stripe lookup, approval rule) and card tokens (`spt.py`). Contract and SSE events: `docs/stripe.md`. |
+| `src/leash/stripe_rail/` | Stripe bank-transfer rail (`api.py`, `fake.py`, `rail.py`), merchant verification before approval (`history.py`: KNOWN / NEW / CHANGED; `resolve.py`: Stripe lookup, approval rule; `calls.py`: the Stripe requests behind verify/history/lookup) and card tokens (`spt.py`). Each `payment` event carries `trace` (`src/leash/paytrace.py`). Contract and SSE events: `docs/stripe.md`. |
 | `src/leash/bank/base.py` | `BankAdapter` contract. |
 | `src/leash/bank/sim.py` | Simulator reproducing verified OBP behaviour and codes (`bank/codes.py`). |
 | `src/leash/bank/obp.py` | Live OBP sandbox adapter (DirectLogin, counterparties, limits, view, transaction requests). |

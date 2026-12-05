@@ -96,6 +96,7 @@
       ${ibanRows.length ? `<div><div class="label">Accounts you paid</div><ul class="ibans">${ibanRows.join("")}</ul></div>` : ""}
       <div class="hlist"><div class="label">Your payments, newest first${hx.total != null && pays.length ? ` · ${esc(money(hx.total, (pays[0] || {}).currency))} in total` : ""}</div><ul class="pays">${list}</ul></div>
       ${hx.simulated && hx.simulated.note ? `<p class="note">${esc(hx.simulated.note)}</p>` : ""}
+      ${LeashCalls.list(hx.stripe_calls || LeashCalls.forMerchant(S.verify, it).filter((c) => LeashCalls.bucket(c) === "hist"))}
       ${hx.source ? `<p class="proof">${esc(hx.source)}${hx.customer ? ` · ${esc(hx.customer)}` : ""}</p>` : ""}`);
   }
 
@@ -210,6 +211,44 @@
     box.querySelectorAll("[data-pick]").forEach((b) => b.addEventListener("click", () => choose(b.dataset.pick)));
   }
 
+  // ---------- the Stripe calls behind the cards ----------
+  function allCalls() {
+    const v = S.verify;
+    if (!v) return [];
+    const per = (v.merchants || []).some((m) => Array.isArray(m.stripe_calls));
+    return per ? (v.merchants || []).flatMap((it) => LeashCalls.forMerchant(v, it)) : (v.stripe_calls || []);
+  }
+  // "This demo | In production (Stripe Connect)": the same strip, two sources. Remembered across purchases.
+  async function setCallsView(el, view) {
+    const prod = await LeashCalls.production();
+    S.callsView = prod ? view : "demo";
+    const host = el.querySelector(".scallhost");
+    if (!host) return;
+    host.innerHTML = LeashCalls.strip(allCalls(), { view: S.callsView, prod });
+    if (S.callsView !== "demo") return;
+    // back to the demo view mid-check: show what had already arrived, keep the rest for the cards still loading
+    if (el._callsDone) LeashCalls.reveal(el);
+    else (el._callsShown || []).forEach((b) => LeashCalls.reveal(el, b));
+  }
+  async function prodDrawer() {
+    const prod = await LeashCalls.production();
+    if (!prod) return;
+    Leash.openDrawer(`
+      <div class="dhead">${icon("stripe")}${esc(prod.title || "In production (Stripe Connect)")}<button class="btn ghost x" data-close>Close ${kbd("Esc")}</button></div>
+      <h2>How Leash checks a shop in production</h2>
+      ${LeashCalls.prodList(prod)}`);
+  }
+  function callsDrawer() {
+    if (S.callsView === "prod") { prodDrawer(); return; }
+    const calls = allCalls();
+    if (!calls.length) return;
+    Leash.openDrawer(`
+      <div class="dhead">${icon("stripe")}Every request, as sent<button class="btn ghost x" data-close>Close ${kbd("Esc")}</button></div>
+      <h2>What Leash asked Stripe</h2>
+      ${LeashCalls.list(calls, { open: true, title: `${calls.length} call${calls.length === 1 ? "" : "s"} for ${names()}` })}
+      <p class="note">Read only: checking a shop never creates or moves anything at Stripe.</p>`);
+  }
+
   function drawer(it) {
     const st = it.stripe;
     const open = st.dashboard_url
@@ -227,7 +266,8 @@
       </dl>
       ${it.simulated ? `<p class="note">${esc(it.simulated.note)}</p>` : ""}
       <p class="note">${esc(st.summary || `Stripe says ${it.name} is paid at ${dots(st.iban)}.`)} The shop's own pages are never asked.</p>
-      ${open}`);
+      ${open}
+      ${LeashCalls.list(LeashCalls.forMerchant(S.verify, it).filter((c) => LeashCalls.bucket(c) === "stripe"))}`);
   }
 
   async function choose(slug) {
@@ -249,7 +289,13 @@
         <button class="btn primary" id="cNext" disabled>Approve ${kbd("Enter")}</button>
       </div>`;
     const placeholders = (S.draft.mandate.merchant_slugs || S.draft.mandate.payees).map((x, i) => shell(x, i)).join("");
-    el.innerHTML = `<div class="mid">${head}<div class="merchants n${S.draft.mandate.payees.length}">${placeholders}</div></div>` + foot;
+    el.innerHTML = `<div class="mid">${head}<div class="merchants n${S.draft.mandate.payees.length}">${placeholders}</div><div class="scallhost"></div></div>` + foot;
+    el.addEventListener("click", (e) => {
+      if (e.target.closest("[data-calls-expand]")) callsDrawer();
+      const v = e.target.closest("[data-calls-view]");
+      if (v) setCallsView(el, v.dataset.callsView);
+    });
+    const prodP = LeashCalls.production();
     el.querySelector("#cBack").addEventListener("click", () => Leash.go(1));
     el.querySelector("#cNext").addEventListener("click", next);
     el.querySelector("#cSim").addEventListener("click", async () => {
@@ -269,13 +315,21 @@
         wrap.className = `merchants n${items.length}`;
         wrap.innerHTML = items.map((x, i) => shell(x, i)).join("");
       }
+      const prod = await prodP;
+      if (gen !== S.gen || !el.isConnected) return;
+      el.querySelector(".scallhost").innerHTML = LeashCalls.strip(allCalls(), { view: prod ? S.callsView || "demo" : "demo", prod });
+      Leash.renderKeys();
       if (animate) await sleep(Math.max(0, 900 - (performance.now() - t0) / S.speed));
       for (const k of ["hist", "stripe", "unres", "record"]) {
         if (!el.isConnected || gen !== S.gen) return;
         if (k === "unres" && items.every((x) => x.slug)) continue;
         items.forEach((it, i) => fill(wrap.children[i], it, k));
+        (el._callsShown = el._callsShown || []).push(k === "unres" ? "stripe" : k);
+        LeashCalls.reveal(el, k === "unres" ? "stripe" : k);
         if (animate) await sleep(k === "hist" ? 900 : 500);
       }
+      el._callsDone = true;
+      LeashCalls.reveal(el);
       const btn = el.querySelector("#cNext");
       if (btn) btn.disabled = false;
     })();
@@ -306,12 +360,17 @@
         const it = (S.verify.merchants || []).find((x) => x.stripe);
         if (it && S.step === 2) { drawer(it); return true; }
       }
+      if ((e.key === "e" || e.key === "E") && S.verify && S.step === 2 && (allCalls().length || S.callsView === "prod")) { callsDrawer(); return true; }
+      if ((e.key === "p" || e.key === "P") && S.step === 2) {
+        const el = [...document.querySelectorAll("#screens .check")].pop();
+        if (el && el.querySelector(".scalls")) { setCallsView(el, S.callsView === "prod" ? "demo" : "prod"); return true; }
+      }
       if ((e.key === "h" || e.key === "H") && S.verify && S.step === 2) {
         const it = (S.verify.merchants || []).find((x) => x.slug && x.your_history);
         if (it) { historyDrawer(it); return true; }
       }
       return false;
     },
-    keys: () => [["Enter", "approve"], ["H", "your history"], ["M", "see merchant"], ["←", "back"]],
+    keys: () => [["Enter", "approve"], ["H", "your history"], ["M", "see merchant"], ...(allCalls().length ? [["E", "Stripe calls"], ["P", "demo / production"]] : []), ["←", "back"]],
   });
 })();

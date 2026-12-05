@@ -126,3 +126,4 @@ footer.keys kbd { font-size: 12px; opacity: 1; color: var(--text-soft); border-c
 footer.keys a, footer.keys button { color: inherit; background: none; border: 0; padding: 0; cursor: pointer; font-size: 14px; display: inline-flex; gap: 8px; align-items: center; text-decoration: none; }
 footer.keys a:hover, footer.keys button:hover { text-decoration: underline; }
 footer.keys a:hover, footer.keys button:hover { color: var(--text); }
+@media (max-width: 1279px) { .brand span { display: none; } }

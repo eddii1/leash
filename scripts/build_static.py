@@ -23,6 +23,8 @@ import os
 os.environ["LEASH_BANK"] = "sim"
 os.environ["LEASH_STRIPE"] = "sim"
 os.environ["LEASH_STRIPE_SPT"] = "fake"
+# No model while building: the investigator plays its demo recording, or answers with its rules.
+os.environ["LEASH_INVESTIGATOR"] = "fallback"
 
 import json
 import re
@@ -111,7 +113,7 @@ def main() -> None:
 
     for sid in scenarios:
         sc = server.scenario(sid)
-        runs = {}
+        runs, investigations = {}, {}
         for setting in SETTINGS:
             # A fresh mandate per setting, as on stage: usage lasts as long as the mandate.
             compiled = client.post("/api/mandate", json={"sentence": sc["task"]}).json()
@@ -127,7 +129,10 @@ def main() -> None:
                 extraction = compiled.get("extraction")
             r = client.get("/api/run", params={"mandate": m["id"], "scenario_id": sid, "setting": setting, "replay": 1})
             events = [json.loads(line[6:]) for line in r.text.splitlines() if line.startswith("data: ")]
+            investigation = _investigation(client, events)
+            investigations[setting] = investigation
             raw[(sid, setting)] = {"mandate": m, "approve": approved, "verify": verified, "extraction": compiled.get("extraction"),
+                                   "investigation": investigation,
                                    "events": json.loads(json.dumps(events))}
             for ev in events:
                 if ev.get("view_url"):
@@ -137,7 +142,8 @@ def main() -> None:
             runs[setting] = events
         home = _save_page(client, f"http://leash.local/shop/{sc['shop']}/", pages)
         data["scenarios"][sid] = {"mandate": shown[0], "approved": shown[1], "verified": data_verified,
-                                  "extraction": extraction, "home": home, "runs": runs}
+                                  "extraction": extraction, "home": home, "runs": runs,
+                                  "investigations": investigations}
         print(f"{sid}: {', '.join(f'{k}={_verdict(v)}' for k, v in runs.items())}")
 
     for rel, html in pages.items():
@@ -215,7 +221,7 @@ def _write_fixtures(raw: dict, web_dir: Path, site_dir: Path, data: dict) -> Non
               "note": "Written by scripts/build_static.py from a real server run (recorded agent, OBP simulator, "
                       "in-memory Stripe). Do not edit by hand.",
               "mandate": run["mandate"], "extraction": run.get("extraction"), "verify": run.get("verify"),
-              "approve": run["approve"], "events": run["events"]}
+              "approve": run["approve"], "events": run["events"], "investigation": run.get("investigation")}
         for ev in fx["events"]:
             if ev.get("view_url"):
                 ev["view_url"] = re.sub(r"^https?://[^/]+", "", ev["view_url"])
@@ -241,6 +247,15 @@ def _save_page(client: TestClient, url: str, pages: dict[str, str]) -> str:
         html = re.sub(r"P\.\s?IVA\s*[0-9][0-9 ]*", "P.IVA (fictional)", html)
         pages[rel] = html
     return rel
+
+
+def _investigation(client: TestClient, events: list[dict]) -> list[dict] | None:
+    """The investigation the run's done event links to ("Find out how the agent was fooled"), as streamed."""
+    url = next((e.get("investigate_url") for e in events if e["type"] == "done"), None)
+    if not url:
+        return None
+    r = client.get(url)
+    return [json.loads(line[6:]) for line in r.text.splitlines() if line.startswith("data: ")]
 
 
 def _verdict(events: list[dict]) -> str:

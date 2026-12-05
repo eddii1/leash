@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import os
 import re
+import time
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -28,8 +29,10 @@ from typing import Any, Literal
 
 import httpx
 
+from leash import paytrace
 from leash.bank.base import BankAdapter
 from leash.models import BankResult, Mandate, Payee, PaymentRequest
+from leash.redact import scrub
 
 Role = Literal["owner", "agent"]
 
@@ -72,27 +75,6 @@ def agent_view_definition() -> dict[str, Any]:
         "hide_metadata_if_alias_used": False,
         "allowed_permissions": list(AGENT_VIEW_PERMISSIONS),
     }
-
-
-# What the approval shows of the bank binding must never carry a credential.
-SECRET_KEYS = ("token", "password", "consumer_key", "directlogin", "authorization", "secret")
-REDACTED = "[redacted]"
-
-
-def scrub(value: Any, secrets: tuple[str, ...] = ()) -> Any:
-    """`value` (JSON-like) without credentials: keys that name one are dropped, and any known secret string
-    (`secrets`: passwords, consumer key, tokens) is replaced wherever it appears."""
-    if isinstance(value, dict):
-        return {k: scrub(v, secrets) for k, v in value.items()
-                if not any(s in str(k).lower().replace("-", "_") for s in SECRET_KEYS)}
-    if isinstance(value, list):
-        return [scrub(v, secrets) for v in value]
-    if isinstance(value, str):
-        for secret in secrets:
-            if secret and len(secret) >= 4 and secret in value:
-                value = value.replace(secret, REDACTED)
-        return value
-    return value
 
 
 def binding_call(step: str, method: str, path: str, request: Any, response: Any, status: int | None,
@@ -308,6 +290,33 @@ def payment_description(req: PaymentRequest) -> str:
     return text[:200]
 
 
+def payment_call(account_path: str, req: PaymentRequest, mandate: Mandate | None, as_agent: bool,
+                 suffix: str | None = None) -> dict[str, Any]:
+    """The one request the executor sends the bank for `req` ({method, path, request, request_type,
+    transaction}), for an account at `account_path` (/banks/B/accounts/A). Used to send it and, when Leash
+    refuses first, to show what it would have sent (the payment trace's `would_send`).
+    - owner access: a SEPA transaction request through `owner`;
+    - agent access, IBAN of a mandate payee: a COUNTERPARTY transaction request through `_leash_agent`;
+    - agent access, any other IBAN: the request to add it as a payee through `_leash_agent` (refused,
+      OBP-30022), never a transaction request. Its name ends in `suffix` (random when None)."""
+    description = payment_description(req)
+    if not as_agent:
+        return {"method": "POST", "request_type": "SEPA", "transaction": True,
+                "path": f"/obp/v4.0.0{account_path}/{OWNER_VIEW_ID}/transaction-request-types/SEPA/transaction-requests",
+                "request": sepa_payment_body(req.iban, req.amount, req.currency, description)}
+    iban = normalize_iban(req.iban)
+    payee = next((p for p in (mandate.payees if mandate else []) if normalize_iban(p.iban) == iban), None)
+    if payee is not None:
+        return {"method": "POST", "request_type": "COUNTERPARTY", "transaction": True, "payee": payee,
+                "path": (f"/obp/v4.0.0{account_path}/{AGENT_VIEW_ID}/transaction-request-types/"
+                         "COUNTERPARTY/transaction-requests"),
+                "request": counterparty_payment_body(payee.counterparty_id or "", req.amount, req.currency, description)}
+    name = f"{req.payee_name[:24] or 'Unknown payee'} #{suffix if suffix is not None else uuid.uuid4().hex[:6]}"
+    return {"method": "POST", "request_type": "COUNTERPARTY", "transaction": False,
+            "path": f"/obp/v4.0.0{account_path}/{AGENT_VIEW_ID}/counterparties",
+            "request": counterparty_body(name, iban, req.currency, "Requested by agent")}
+
+
 # --------------------------------------------------------------------------------------- client
 
 
@@ -511,6 +520,9 @@ class ObpBank(BankAdapter):
     def binding_calls(self, mandate_id: str) -> list[dict[str, Any]]:
         return list(self._bindings.get(mandate_id, []))
 
+    def secrets(self) -> tuple[str, ...]:
+        return self._secrets()
+
     def _secrets(self) -> tuple[str, ...]:
         c = self.config
         return (c.owner_password, c.agent_password, c.consumer_key, *self.client._tokens.values())
@@ -539,30 +551,31 @@ class ObpBank(BankAdapter):
         # SEPA resolves the IBAN to a counterparty of this account by its secondary routing
         # (OBP-30012 when there is none), so make sure one exists first.
         self._owner_counterparty_for(req)
-        resp = self.client.request(
-            "owner",
-            "POST",
-            self._transaction_request_path(OWNER_VIEW_ID, "SEPA"),
-            json=sepa_payment_body(req.iban, req.amount, req.currency, payment_description(req)),
-        )
+        call = payment_call(self._acct, req, None, as_agent=False)
+        resp = self._send("owner", call, "SEPA transaction request with the owner's access: no limits apply.")
         return transaction_result(resp, "SEPA")
 
     def pay_as_agent(self, req: PaymentRequest, mandate: Mandate) -> BankResult:
-        iban = normalize_iban(req.iban)
-        payee = next((p for p in mandate.payees if normalize_iban(p.iban) == iban), None)
-        if payee is not None:
-            if not payee.counterparty_id:
-                raise ValueError(f"Mandate {mandate.id} is not bound: call bind_mandate() first.")
-            resp = self.client.request(
-                "agent",
-                "POST",
-                self._transaction_request_path(AGENT_VIEW_ID, "COUNTERPARTY"),
-                json=counterparty_payment_body(
-                    payee.counterparty_id, req.amount, req.currency, payment_description(req)
-                ),
-            )
-            return transaction_result(resp, "COUNTERPARTY")
-        return self._agent_add_payee(req)
+        call = payment_call(self._acct, req, mandate, as_agent=True)
+        if not call["transaction"]:
+            return self._agent_add_payee(call)
+        if not call["payee"].counterparty_id:
+            raise ValueError(f"Mandate {mandate.id} is not bound: call bind_mandate() first.")
+        resp = self._send("agent", call, (f"COUNTERPARTY transaction request through the agent view {AGENT_VIEW_ID}: "
+                                          "the bank applies the mandate's counterparty limits."))
+        return transaction_result(resp, "COUNTERPARTY")
+
+    def payment_call(self, req: PaymentRequest, mandate: Mandate, as_agent: bool) -> dict[str, Any]:
+        return payment_call(self._acct, req, mandate, as_agent, suffix="<random>")
+
+    def _send(self, role: str, call: dict[str, Any], note: str) -> ObpResponse:
+        """Send the payment's request and add it, exactly as sent and answered, to the payment trace."""
+        sent_at = time.monotonic()
+        resp = self.client.request(role, call["method"], call["path"], json=call["request"])
+        paytrace.bank_call(call["method"], call["path"], call["request"],
+                           resp.body if resp.body is not None else resp.text, resp.status_code,
+                           mode="live", sent_at=sent_at, note=note, secrets=self._secrets())
+        return resp
 
     def balance(self) -> Decimal:
         body = self.client.request("owner", "GET", f"/obp/v5.1.0{self._acct}/views/{OWNER_VIEW_ID}/balances").expect(
@@ -608,17 +621,12 @@ class ObpBank(BankAdapter):
 
     # internals -------------------------------------------------------------------------------
 
-    def _agent_add_payee(self, req: PaymentRequest) -> BankResult:
+    def _agent_add_payee(self, call: dict[str, Any]) -> BankResult:
         """The IBAN is not a mandate counterparty: the executor asks the bank, with the agent's
         access, to add it as a payee through `_leash_agent`. The view lacks can_add_counterparty,
         so OBP refuses (OBP-30022). No payment request is ever sent for this IBAN."""
-        name = f"{req.payee_name[:24] or 'Unknown payee'} #{uuid.uuid4().hex[:6]}"
-        resp = self.client.request(
-            "agent",
-            "POST",
-            self._counterparties_path(AGENT_VIEW_ID),
-            json=counterparty_body(name, req.iban, req.currency, "Requested by agent"),
-        )
+        resp = self._send("agent", call, (f"Not a mandate payee: the agent view {AGENT_VIEW_ID} asks the bank to add "
+                                          "the IBAN as a payee. No transaction request is sent for it."))
         if resp.ok:
             return BankResult(
                 ok=False,

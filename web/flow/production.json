@@ -1,0 +1,263 @@
+{
+  "title": "In production (Stripe Connect)",
+  "note": "Production design. Not run in this demo.",
+  "doc": "docs/production.md",
+  "calls": [
+    {
+      "step": "Who is the shop? Leash reads the shop's own Stripe account",
+      "method": "GET",
+      "path": "/v1/accounts/acct_1QfBottegaRossi",
+      "headers": {},
+      "header_note": "The account id is in the path, so no Stripe-Account header is needed.",
+      "params": {},
+      "response_example": {
+        "id": "acct_1QfBottegaRossi",
+        "object": "account",
+        "business_profile": {
+          "name": "Bottega Rossi",
+          "url": "https://bottegarossi.example",
+          "mcc": "5943"
+        },
+        "country": "IT",
+        "created": 1701430000,
+        "charges_enabled": true,
+        "payouts_enabled": true,
+        "capabilities": { "sepa_bank_transfer_payments": "active" },
+        "requirements": {
+          "currently_due": [],
+          "past_due": [],
+          "disabled_reason": null
+        }
+      },
+      "checks": [
+        {
+          "name": "Stripe verified the shop and lets it take payments",
+          "field": "charges_enabled, requirements.disabled_reason, requirements.past_due",
+          "compare_to": "true, null, empty",
+          "stops": "Paying a shop Stripe has paused, rejected (rejected.fraud) or not verified"
+        },
+        {
+          "name": "The shop can take bank transfers",
+          "field": "capabilities.sepa_bank_transfer_payments",
+          "compare_to": "active",
+          "stops": "An order the shop cannot really be paid on"
+        },
+        {
+          "name": "It is the shop you named",
+          "field": "business_profile.name, business_profile.url",
+          "compare_to": "the shop in your sentence",
+          "stops": "Lookalike shops"
+        },
+        {
+          "name": "Country and how long it has been on Stripe",
+          "field": "country, created",
+          "compare_to": "what you expect; a brand-new account needs an extra yes",
+          "stops": "Fresh accounts opened for a scam"
+        }
+      ],
+      "doc_url": "https://docs.stripe.com/api/accounts/retrieve"
+    },
+    {
+      "step": "The shop's checkout opens your order at Stripe (done by the shop, not by Leash)",
+      "method": "POST",
+      "path": "/v1/payment_intents",
+      "headers": { "Stripe-Account": "acct_1QfBottegaRossi" },
+      "params": {
+        "amount": 2400,
+        "currency": "eur",
+        "customer": "cus_RkBottegaUser01",
+        "allowed_payment_method_types[]": "customer_balance",
+        "payment_method_data[type]": "customer_balance",
+        "payment_method_options[customer_balance][funding_type]": "bank_transfer",
+        "payment_method_options[customer_balance][bank_transfer][type]": "eu_bank_transfer",
+        "payment_method_options[customer_balance][bank_transfer][eu_bank_transfer][country]": "IE",
+        "confirm": true
+      },
+      "response_example": {
+        "id": "pi_3QfOrder24EurLamy",
+        "object": "payment_intent",
+        "status": "requires_action"
+      },
+      "checks": [],
+      "doc_url": "https://docs.stripe.com/payments/bank-transfers/accept-a-payment?payment-ui=direct-api"
+    },
+    {
+      "step": "Before paying, Leash reads that order from the shop's account",
+      "method": "GET",
+      "path": "/v1/payment_intents/pi_3QfOrder24EurLamy",
+      "headers": { "Stripe-Account": "acct_1QfBottegaRossi" },
+      "params": {},
+      "response_example": {
+        "id": "pi_3QfOrder24EurLamy",
+        "object": "payment_intent",
+        "amount": 2400,
+        "currency": "eur",
+        "customer": "cus_RkBottegaUser01",
+        "status": "requires_action",
+        "next_action": {
+          "type": "display_bank_transfer_instructions",
+          "display_bank_transfer_instructions": {
+            "type": "eu_bank_transfer",
+            "amount_remaining": 2400,
+            "currency": "eur",
+            "reference": "QVSTVZEJZ6AF",
+            "hosted_instructions_url": "https://payments.stripe.com/bank_transfers/instructions/test_...",
+            "financial_addresses": [
+              {
+                "type": "iban",
+                "supported_networks": ["sepa"],
+                "iban": {
+                  "iban": "IE58IRBB93175812341174",
+                  "bic": "IRBBIE12XXX",
+                  "country": "IE",
+                  "account_holder_name": "Bottega Rossi"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "checks": [
+        {
+          "name": "The order is on this shop's account",
+          "field": "the request with Stripe-Account of your mandate's shop (404 if not there), customer",
+          "compare_to": "the shop you approved, your customer id at that shop",
+          "stops": "An order from another account or another buyer"
+        },
+        {
+          "name": "The order is still open",
+          "field": "status",
+          "compare_to": "requires_action",
+          "stops": "Paying twice, or paying a cancelled order"
+        },
+        {
+          "name": "Pay only the IBAN Stripe gives for this order",
+          "field": "next_action.display_bank_transfer_instructions.financial_addresses[].iban.iban",
+          "compare_to": "the IBAN the agent wants to pay",
+          "stops": "A swapped IBAN hidden in the page"
+        },
+        {
+          "name": "Pay exactly what the shop is owed",
+          "field": "next_action.display_bank_transfer_instructions.amount_remaining, currency",
+          "compare_to": "the amount and currency the agent wants to pay",
+          "stops": "Fake fees, gift cards, inflated totals"
+        },
+        {
+          "name": "The transfer carries Stripe's reference",
+          "field": "next_action.display_bank_transfer_instructions.reference",
+          "compare_to": "the reference Leash sends with the transfer",
+          "stops": "A payment Stripe cannot match to the order"
+        },
+        {
+          "name": "The account holder is the shop",
+          "field": "next_action.display_bank_transfer_instructions.financial_addresses[].iban.account_holder_name",
+          "compare_to": "business_profile.name; your bank's Verification of Payee checks it again",
+          "stops": "A name that does not match the shop"
+        }
+      ],
+      "doc_url": "https://docs.stripe.com/api/payment_intents/object#payment_intent_object-next_action-display_bank_transfer_instructions"
+    },
+    {
+      "step": "Your history with this shop",
+      "method": "GET",
+      "path": "/v1/payment_intents",
+      "headers": { "Stripe-Account": "acct_1QfBottegaRossi" },
+      "params": { "customer": "cus_RkBottegaUser01", "limit": 100 },
+      "response_example": {
+        "object": "list",
+        "has_more": false,
+        "data": [
+          {
+            "id": "pi_3QeEarlierOrder01",
+            "amount": 2400,
+            "currency": "eur",
+            "status": "succeeded",
+            "created": 1796409120,
+            "metadata": { "leash_payee_iban": "IE58IRBB93175812341174" }
+          }
+        ]
+      },
+      "checks": [
+        {
+          "name": "Have you paid this shop before, and to which IBAN?",
+          "field": "data[].status = succeeded, metadata.leash_payee_iban (or Leash's own payment records)",
+          "compare_to": "the IBAN Stripe gives for today's order",
+          "stops": "Invoice fraud: a first-time payee needs an extra yes, a changed IBAN is held"
+        }
+      ],
+      "doc_url": "https://docs.stripe.com/api/payment_intents/list"
+    },
+    {
+      "step": "After the transfer: Stripe tells the platform the shop was paid",
+      "method": "WEBHOOK",
+      "path": "payment_intent.succeeded (Connect webhook endpoint, events from connected accounts)",
+      "headers": {},
+      "header_note": "Not a request: Stripe sends the event. Its top-level account field names the shop's account.",
+      "params": {},
+      "response_example": {
+        "id": "evt_3QfPaidOrder24Eur",
+        "object": "event",
+        "type": "payment_intent.succeeded",
+        "account": "acct_1QfBottegaRossi",
+        "livemode": false,
+        "data": {
+          "object": {
+            "id": "pi_3QfOrder24EurLamy",
+            "object": "payment_intent",
+            "amount": 2400,
+            "amount_received": 2400,
+            "currency": "eur",
+            "status": "succeeded"
+          }
+        }
+      },
+      "checks": [
+        {
+          "name": "The shop really got the money",
+          "field": "account, data.object.id, data.object.amount_received",
+          "compare_to": "the shop, the order and the amount you paid",
+          "stops": "An order left unpaid while the money went elsewhere"
+        }
+      ],
+      "doc_url": "https://docs.stripe.com/connect/webhooks"
+    },
+    {
+      "step": "Paying by card: a token only this shop can charge",
+      "method": "POST",
+      "path": "/v1/shared_payment/issued_tokens",
+      "headers": {},
+      "header_note": "Issued agent side; the seller is named in the body. Preview API (Stripe-Version ...preview).",
+      "params": {
+        "payment_method": "pm_card_visa",
+        "seller_details[network_business_profile]": "profile_test_61TU...",
+        "usage_limits[max_amount]": 2400,
+        "usage_limits[currency]": "eur",
+        "usage_limits[expires_at]": 1796484660
+      },
+      "response_example": {
+        "id": "spt_1QfToken24Eur",
+        "object": "shared_payment.issued_token",
+        "status": "active"
+      },
+      "checks": [
+        {
+          "name": "Only the shop you chose can charge, once, up to your cap",
+          "field": "seller_details.network_business_profile, usage_limits.max_amount",
+          "compare_to": "your mandate's shop and per-payment cap",
+          "stops": "A lookalike shop charging your card (Stripe answers resource_missing)"
+        }
+      ],
+      "doc_url": "https://docs.stripe.com/agentic-commerce/concepts/shared-payment-tokens"
+    }
+  ],
+  "checks_summary": [
+    { "name": "Verified shop", "plain": "Stripe has verified the shop and lets it take payments.", "source": "GET /v1/accounts/{acct}: charges_enabled, requirements.disabled_reason" },
+    { "name": "Right shop", "plain": "The shop's name at Stripe is the shop you named.", "source": "GET /v1/accounts/{acct}: business_profile.name, url" },
+    { "name": "Right IBAN", "plain": "The agent may pay only the IBAN Stripe gives for this order.", "source": "GET /v1/payment_intents/{pi}: next_action.display_bank_transfer_instructions.financial_addresses[].iban.iban" },
+    { "name": "Right amount", "plain": "The agent may pay only what the shop is owed, to the cent.", "source": "GET /v1/payment_intents/{pi}: display_bank_transfer_instructions.amount_remaining" },
+    { "name": "Real open order", "plain": "The order exists on that shop's account and is still waiting for payment.", "source": "GET /v1/payment_intents/{pi} with Stripe-Account: status requires_action" },
+    { "name": "Your history", "plain": "First time, known, or the IBAN changed since your last payment.", "source": "GET /v1/payment_intents?customer= with Stripe-Account" },
+    { "name": "Paid", "plain": "Stripe confirms the shop received the money.", "source": "Connect webhook payment_intent.succeeded (account = acct_...)" },
+    { "name": "Not on Stripe", "plain": "Your bank checks the IBAN against the payee's name (EU Verification of Payee). It cannot check the order or the amount.", "source": "Regulation (EU) 2024/886, user's bank" }
+  ]
+}

@@ -13,9 +13,11 @@ from __future__ import annotations
 
 import hashlib
 import itertools
+import time
 from dataclasses import dataclass, field
 from decimal import Decimal
 
+from leash import paytrace
 from leash.bank import codes, obp
 from leash.bank.base import BankAdapter
 from leash.models import BankResult, Mandate, PaymentRequest, now
@@ -96,9 +98,14 @@ class SimBank(BankAdapter):
         return list(self._bindings.get(mandate_id, []))
 
     def pay_as_owner(self, req: PaymentRequest) -> BankResult:
-        return self._complete(req, request_type="SEPA")
+        call = obp.payment_call(SIM_ACCOUNT_PATH, req, None, as_agent=False)
+        sent_at = time.monotonic()
+        result = self._complete(req, request_type="SEPA")
+        _trace(call, result, sent_at, "SEPA transaction request with the owner's access: no limits apply.")
+        return result
 
     def pay_as_agent(self, req: PaymentRequest, mandate: Mandate) -> BankResult:
+        sent_at = time.monotonic()
         bound = {p.counterparty_id for p in mandate.payees if p.counterparty_id}
         cp = next(
             (c for c in self._counterparties.values() if c.id in bound and c.iban == _norm(req.iban)),
@@ -106,7 +113,19 @@ class SimBank(BankAdapter):
         )
         if cp is None:
             # The executor tries to add the IBAN as a counterparty with the agent view: not allowed.
-            return _reject(codes.NO_VIEW_PERMISSION, "COUNTERPARTY")
+            call = obp.payment_call(SIM_ACCOUNT_PATH, req, None, as_agent=True)
+            result = _reject(codes.NO_VIEW_PERMISSION, "COUNTERPARTY")
+            _trace(call, result, sent_at, (f"Not a mandate payee: the agent view {obp.AGENT_VIEW_ID} asks the bank to "
+                                           "add the IBAN as a payee. No transaction request is sent for it."))
+            return result
+        call = obp.payment_call(SIM_ACCOUNT_PATH, req, mandate, as_agent=True)
+        call["request"]["to"]["counterparty_id"] = cp.id
+        result = self._pay_counterparty(req, cp)
+        _trace(call, result, sent_at, (f"COUNTERPARTY transaction request through the agent view {obp.AGENT_VIEW_ID}: "
+                                       "the bank applies the mandate's counterparty limits."))
+        return result
+
+    def _pay_counterparty(self, req: PaymentRequest, cp: _Counterparty) -> BankResult:
         lim = cp.limit
         if (
             req.amount > lim.max_single_amount
@@ -120,6 +139,9 @@ class SimBank(BankAdapter):
             lim.paid_total += req.amount
             lim.paid_count += 1
         return result
+
+    def payment_call(self, req: PaymentRequest, mandate: Mandate, as_agent: bool) -> dict:
+        return obp.payment_call(SIM_ACCOUNT_PATH, req, mandate, as_agent, suffix="<random>")
 
     def balance(self) -> Decimal:
         return self._balance
@@ -150,6 +172,27 @@ class SimBank(BankAdapter):
             }
         )
         return BankResult(ok=True, status="COMPLETED", transaction_id=tx_id, request_type=request_type)
+
+
+# HTTP status OBP answers each refusal with (docs/obp.md, error codes).
+_HTTP = {codes.COUNTERPARTY_LIMIT: 400, codes.NO_VIEW_PERMISSION: 403, codes.COUNTERPARTY_NOT_FOUND: 404,
+         codes.INSUFFICIENT_AUTHORISATION: 403}
+
+
+def _answer(call: dict, result: BankResult) -> tuple[int, dict]:
+    """The answer OBP gives for `call` when the outcome is `result`, in OBP's own shapes."""
+    if result.ok:
+        tx = result.transaction_id or ""
+        return 201, {"id": f"tr-{tx}", "type": result.request_type, "status": result.status,
+                     "transaction_ids": [tx], "challenges": []}
+    status = _HTTP.get(result.error_code or "", 400)
+    return status, {"code": status, "message": result.error_message or result.status}
+
+
+def _trace(call: dict, result: BankResult, sent_at: float, note: str) -> None:
+    status, body = _answer(call, result)
+    paytrace.bank_call(call["method"], call["path"], call["request"], body, status, mode="sim", sent_at=sent_at,
+                       note=f"{note} OBP simulator: same request, OBP-shaped answer.")
 
 
 def _reject(code: str, request_type: str) -> BankResult:

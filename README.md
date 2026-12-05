@@ -134,9 +134,10 @@ retry, wrong currency, and more) through each setting and writes which check or 
 | `src/leash/compiler.py` | Sentence to mandate. Two readings of the money must agree; the stricter wins. |
 | `src/leash/guard.py` | Deterministic checks of one payment request. |
 | `src/leash/enforce.py` | The fixed executor: applies a setting, keeps totals, writes the audit log. |
+| `src/leash/paytrace.py`, `redact.py` | Each payment event's `trace` (bank call as sent, Stripe calls, ordered log) and the credential scrubber every trace passes. |
 | `src/leash/agent.py` | A plain shopping agent (no special defences). |
 | `src/leash/bank/sim.py`, `obp.py` | OBP-faithful simulator and the live sandbox adapter. |
-| `src/leash/stripe_rail/` | Stripe: merchant IBANs, checkout PaymentIntents, guard facts, settlement (`rail.py`); merchant verification before approval (`history.py`, `resolve.py`); card tokens (`spt.py`). |
+| `src/leash/stripe_rail/` | Stripe: merchant IBANs, checkout PaymentIntents, guard facts, settlement (`rail.py`); merchant verification before approval (`history.py`, `resolve.py`, `calls.py`: the Stripe requests shown); card tokens (`spt.py`). |
 | `src/leash/shops/` | Demo shops and the attack injections. |
 | `src/leash/receipt.py` | Hash-chained audit trail. |
 | `data/` | Merchant directory, attacks, legitimate tasks, eval results, recorded runs. |

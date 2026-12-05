@@ -215,3 +215,14 @@ def test_replay_shows_the_stripe_iban_in_the_agents_own_words(client):
     events = _run(client, body["mandate"]["id"], "legit-02", "leash")
     text = json.dumps([e for e in events if e["type"] == "step"])
     assert ROSSI.iban not in text and stripe_iban in text
+
+
+def test_card_payment_trace_has_no_bank_call_and_the_stripe_charge(client):
+    body = _approve(client, "merchant_redirect-card")
+    (pay,) = [e for e in _run(client, body["mandate"]["id"], "merchant_redirect-card", "bank") if e["type"] == "payment"]
+    t = pay["trace"]
+    assert t["bank"] == {"sent": False, "call": None, "note": "Card payment: no bank call. Stripe charges the card."}
+    (charge,) = t["stripe"]
+    assert charge["op"] == "spt.declined" and charge["method"] == "POST" and charge["path"] == "/v1/payment_intents"
+    assert "[shared_payment_granted_token]=spt_" in charge["request_summary"]
+    assert any(e["source"] == "stripe" and e["level"] == "block" for e in t["log"])

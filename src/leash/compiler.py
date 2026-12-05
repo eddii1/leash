@@ -293,7 +293,10 @@ def _how(sentence: str, out: dict, reader: str, slugs: list[str], chosen: list[s
          total: Decimal, per_ceiling: Decimal, total_ceiling: Decimal, each: bool, max_payments: int,
          stated_payments: int | None, minutes: int, stated_minutes: int | None) -> dict[str, Any]:
     """How each value of the mandate was read: the user's words, a default, or the model (only ever lower)."""
-    from leash.stripe_rail.resolve import named_phrases, similarity  # stdlib-only helpers, no Stripe call
+    from leash.stripe_rail.resolve import (  # stdlib-only helpers, no Stripe call
+        named_phrases,
+        similarity,
+    )
 
     model = "the model" if reader == "model" else "no model (unreachable): your words alone"
     texts = _amount_texts(sentence)

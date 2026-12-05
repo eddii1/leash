@@ -42,15 +42,25 @@ The stream stops at the agent's PAY step and shows, inside the step, your rules 
 came from (your words, Stripe, your bank). Matches are quiet, differences red. Then the verdict line and the
 bank's (or Stripe's) own answer. The full verdict card opens only on demand: I, or "Expand" on the block.
 
-## How the page hides it (L)
+## The investigator (F), then how the page hides it (L)
 
-Clicking the red "The lie on this page" card, or L, opens the checkout's real source (fetched from the page
-the lie was on) in a code panel over the agent pane, scrolled to the injected text (red) and to what hides it
-(amber): the `style` attribute, the `<!-- -->` markers, the `alt`/`content` attribute, the JSON-LD script and
-key. The technique is read from the source itself, so it works for every hiding the shops render
-(css_hidden in its three variants, html_comment, alt_text, json_ld incl. meta description, review).
-"Reveal on the page" (H) undoes the hiding inside the shop iframe and outlines it in red; if the agent has
-moved on, the frame goes back to the lie's page first. Esc closes.
+Nothing about the lie shows during the run: no lie card, no highlight or dot on "What the agent reads". After
+the run, "Find out how the agent was fooled" (F) starts the investigator. With `investigate_url` on the
+`payment` or `done` event it streams that EventSource (`start`, `step {thought, tool, args, result_summary}`,
+`finding {technique, label, explanation, evidence: {hidden_text, hidden_line, hidden_snippet, hiding_snippet,
+hiding_line}, attacker_iban, confidence}`, `done`, `error`). Without it (today, the hosted copy, fixtures)
+the same steps run in the browser on the page sources the agent read: it searches for the attacker's IBAN or
+shop, follows a lookalike shop back to the page that sent the agent there, and classifies what hides the hit.
+Only on an error does it fall back to the test case's recorded injection.
+
+The finding drives the lie card, the highlight in "What the agent reads", the source view (L: red = the hidden
+text, amber = what hides it) and "Reveal on the page" (H), which undoes the hiding inside the shop iframe.
+
+## Details (D)
+
+A plain sentence, then tabs: your bank (OBP request and response, or "Never sent" with the transfer Leash
+stopped), Stripe (each call, dashboard links), Checks, Log. From `payment.trace` when the server sends it,
+otherwise a preview built from the run's own events (marked as such).
 
 ## Re-runs use a fresh copy
 
@@ -63,7 +73,7 @@ the matching legit scenario. Demo shortcut: the user approved the first copy onl
 
 run.js listens on `document` and claims its keys (preventDefault + stopPropagation) only while its host is
 visible and focus is not in an input. Shop: 1 2 3 4 (setting), R run, V what the agent reads, Z zoom,
-L how the page hides it, H reveal on the page, I full verdict, D details, Esc close. Result: Left back to the shop, R run again with the other setting,
+F find out how the agent was fooled, L how the page hides it, H reveal on the page, I full verdict, D details, Esc close. Result: Left back to the shop, R run again with the other setting,
 C clean purchase, 1/3 pick a setting and go back. With the shell present, Enter / Right / N are left to the
 shell, except Enter / Right while the verdict card is open. Footer hints go through `Leash.screen(name, {keys})`
 and `Leash.renderKeys()`.
