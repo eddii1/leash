@@ -9,7 +9,7 @@ Steps (each prints what it does and the OBP HTTP status):
   4. Accounts (EUR): "Leash demo" (the paying account) and "Leash funding" (source of the
      opening balance, and target of the --probe-gaps ACCOUNT check). Reused by label.
   5. Fund "Leash demo" up to --fund EUR with a historical transaction from "Leash funding".
-  6. Custom view `_leash_agent` with exactly AGENT_VIEW_PERMISSIONS (created, or updated back to them).
+  6. Custom view `_leash_agent` with exactly AGENT_VIEW_PERMISSIONS, through ManageCustomViews (created, or updated back to them).
   7. Grant `_leash_agent` to the agent (it pays through it) and to the owner (OBP stores counterparty
      limits per view, so the owner sets the limits on `_leash_agent` and needs access to it).
   8. Verify: the agent reads the balance through `_leash_agent`.
@@ -28,6 +28,7 @@ from dotenv import load_dotenv
 from leash.bank.obp import (
     AGENT_VIEW_ID,
     AGENT_VIEW_PERMISSIONS,
+    CUSTOM_VIEW_MANAGER_ID,
     OWNER_VIEW_ID,
     ObpClient,
     ObpConfig,
@@ -157,41 +158,35 @@ def fund(client: ObpClient, bank_id: str, demo_id: str, funding_id: str, target:
 
 
 def ensure_agent_view(client: ObpClient, bank_id: str, account_id: str) -> None:
-    acct = f"/banks/{bank_id}/accounts/{account_id}"
-    resp = client.request("owner", "GET", f"/obp/v5.0.0{acct}/views")
-    views = resp.expect("Listing the account views").get("views") or []
-    exists = any(v.get("id") == AGENT_VIEW_ID for v in views)
-    step(f"GET /obp/v5.0.0{acct}/views: {AGENT_VIEW_ID} {'exists' if exists else 'missing'}", resp)
+    # Through ManageCustomViews: `owner` cannot create custom views on the sandbox, and listing views
+    # needs can_see_available_views_for_bank_account, which neither view has (checked live 2026-12-05).
+    # ManageCustomViews cannot read a custom view either, so: create, and on "exists" update.
+    base = f"/obp/v5.1.0/banks/{bank_id}/accounts/{account_id}/views/{CUSTOM_VIEW_MANAGER_ID}/target-views"
     common = {
         "description": "Leash executor: pays mandate counterparties only",
         "metadata_view": AGENT_VIEW_ID,
         "is_public": False,
         "which_alias_to_use": "",
         "hide_metadata_if_alias_used": False,
-        "allowed_actions": list(AGENT_VIEW_PERMISSIONS),
+        "allowed_permissions": list(AGENT_VIEW_PERMISSIONS),
     }
-    if exists:
-        resp = client.request("owner", "PUT", f"/obp/v3.0.0{acct}/views/{AGENT_VIEW_ID}", json=common)
-        body = resp.expect(f"Updating view {AGENT_VIEW_ID}")
-        step(f"PUT /obp/v3.0.0{acct}/views/{AGENT_VIEW_ID} (permissions reset)", resp)
-    else:
-        resp = client.request("owner", "POST", f"/obp/v3.0.0{acct}/views", json={"name": AGENT_VIEW_ID, **common})
-        body = resp.expect(f"Creating view {AGENT_VIEW_ID}")
-        step(f"POST /obp/v3.0.0{acct}/views {AGENT_VIEW_ID}", resp)
+    resp = client.request("owner", "POST", base, json={"name": AGENT_VIEW_ID, **common})
+    step(f"POST {base} {AGENT_VIEW_ID}", resp)
+    if not resp.ok and "exist" in resp.error_message.lower():
+        resp = client.request("owner", "PUT", f"{base}/{AGENT_VIEW_ID}", json=common)
+        step(f"PUT {base}/{AGENT_VIEW_ID} (permissions reset)", resp)
+    body = resp.expect(f"Creating or updating view {AGENT_VIEW_ID}")
     granted = sorted(k for k, v in body.items() if k.startswith("can_") and v is True)
-    step(f"{AGENT_VIEW_ID} true flags in OBP answer: {', '.join(granted) or '(none listed)'}")
-    if body.get("can_add_counterparty") is True:
+    listed = body.get("allowed_permissions") or body.get("allowed_actions") or []
+    step(f"{AGENT_VIEW_ID} permissions in OBP answer: {', '.join(granted or listed) or '(none listed)'}")
+    if body.get("can_add_counterparty") is True or "can_add_counterparty" in listed:
         raise ObpError(f"{AGENT_VIEW_ID} has can_add_counterparty: refusing to continue", raw=body)
 
 
 def grant_view(client: ObpClient, bank_id: str, account_id: str, user_id: str, who: str) -> None:
-    resp = client.request(
-        "owner",
-        "POST",
-        f"/obp/v5.1.0/banks/{bank_id}/accounts/{account_id}/views/{OWNER_VIEW_ID}/account-access/grant",
-        json={"user_id": user_id, "view_id": AGENT_VIEW_ID},
-    )
-    step(f"POST /obp/v5.1.0/.../views/{OWNER_VIEW_ID}/account-access/grant {AGENT_VIEW_ID} to {who} ({user_id})", resp)
+    path = f"/obp/v5.1.0/banks/{bank_id}/accounts/{account_id}/views/{CUSTOM_VIEW_MANAGER_ID}/account-access/grant"
+    resp = client.request("owner", "POST", path, json={"user_id": user_id, "view_id": AGENT_VIEW_ID})
+    step(f"POST {path} {AGENT_VIEW_ID} to {who} ({user_id})", resp)
     if not resp.ok and "already" not in resp.error_message.lower():
         resp.expect(f"Granting {AGENT_VIEW_ID} to {who}")
 

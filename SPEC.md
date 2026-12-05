@@ -84,7 +84,7 @@ Live adapter facts (verified from OBP source and docs, 2026-12-04):
   payments: create fresh counterparties per mandate.
 - SCA challenge at or above ~1000 EUR. Keep amounts small.
 - The agent never holds an OBP token. A fixed executor sends only COUNTERPARTY requests through view
-  `_leash_agent` (custom view with `can_add_transaction_request_to_beneficiary`, no `can_add_counterparty`,
+  `_leash_agent` (custom view with `can_add_transaction_request_to_any_account` (the only payment permission `ManageCustomViews` can hand on, see docs/obp.md), no `can_add_counterparty`,
   no limit-editing permission).
 - Config from env: `OBP_BASE_URL, OBP_CONSUMER_KEY, OBP_OWNER_USERNAME, OBP_OWNER_PASSWORD,
   OBP_AGENT_USERNAME, OBP_AGENT_PASSWORD, OBP_BANK_ID, OBP_ACCOUNT_ID` (setup script prints the last two).

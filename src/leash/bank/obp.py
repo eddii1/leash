@@ -39,16 +39,21 @@ TIMEOUT_SECONDS = 20.0
 OWNER_VIEW_ID = "owner"
 AGENT_VIEW_ID = "_leash_agent"
 
+# The system view that creates, updates and grants custom views. On the sandbox the account creator
+# gets it next to `owner`, and `owner` itself lacks can_create_custom_view (checked live 2026-12-05).
+CUSTOM_VIEW_MANAGER_ID = "ManageCustomViews"
+
 # Permissions of the custom view `_leash_agent` (scripts/obp_setup.py creates it with exactly these).
-# can_add_transaction_request_to_beneficiary - create transaction requests through the view.
+# A custom view may only hold permissions its source view (ManageCustomViews) holds (OBP-20049), and
+# ManageCustomViews has no can_add_transaction_request_to_beneficiary (checked live 2026-12-05).
+# can_add_transaction_request_to_any_account - create transaction requests through the view. OBP
+#     treats it exactly like ..._to_beneficiary: neither restricts the request type (gap g1).
 # can_see_bank_account_balance               - read the balance through the view.
-# can_see_transaction_requests               - read back the requests made through the view.
 # NOT can_add_counterparty: the agent view cannot add payees. OBP has no limit-editing permission
 # at all (the limit endpoints only check view access), see docs/obp.md "Gaps".
 AGENT_VIEW_PERMISSIONS: tuple[str, ...] = (
-    "can_add_transaction_request_to_beneficiary",
+    "can_add_transaction_request_to_any_account",
     "can_see_bank_account_balance",
-    "can_see_transaction_requests",
 )
 
 # Primary routing scheme of a payee counterparty. Must not be OBP, ACCOUNT_NUMBER or IBAN, which

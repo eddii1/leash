@@ -202,12 +202,26 @@ else INITIATED with challenges. The glossary entry Transaction-Request-Introduct
 | Verify | agent: `GET /obp/v5.1.0/banks/B/accounts/A/views/_leash_agent/balances` | proves the agent's access and the balance permission |
 
 `_leash_agent` permissions (`AGENT_VIEW_PERMISSIONS`):
-- `can_add_transaction_request_to_beneficiary`: needed to create any transaction request through the view
-  (`APIUtil.scala:3748-3771`).
+- `can_add_transaction_request_to_any_account`: needed to create any transaction request through the view
+  (`APIUtil.scala:3748-3771`). The source reading planned `..._to_beneficiary`, but on the sandbox the
+  view is created through `ManageCustomViews` (`owner` lacks `can_create_custom_view`), a custom view may
+  only hold its source view's permissions (OBP-20049), and `ManageCustomViews` has only `..._to_any_account`
+  (checked live 2026-12-05). OBP treats both the same: neither restricts the request type (g1).
 - `can_see_bank_account_balance`: read the balance through the view (`Http4s510.scala:3644-3646`).
-- `can_see_transaction_requests`: read back requests made through the view (`Http4s510.scala:877-879`).
 - Not `can_add_counterparty`. There is no limit-editing permission to leave out: none exists in
   `api/constant/constant.scala` (git grep `counterparty_limit` finds nothing there).
+
+## Live sandbox results (2026-12-05, `obp_checks.py --probe-gaps`)
+
+- (c) 10 EUR via `_leash_agent` to a bound counterparty: COMPLETED.
+- (d) 70 EUR against `max_single_amount` 60: REJECTED OBP-30268.
+- (e) agent adds an outside IBAN as counterparty: REJECTED OBP-30022 (403).
+- g2 confirmed: the agent PUT its own counterparty limit to 999 EUR (HTTP 200); the check restored it.
+- g3 confirmed: the agent's SEPA request of 70 EUR to the mandate payee COMPLETED past the 60 EUR limit.
+- g1 not run: `GET /obp/v2.0.0/my/banks/B/accounts` lists 0 accounts on the sandbox, so the check cannot find
+  the 'Leash funding' account (and `obp_setup.py` re-creates accounts on every run).
+- Setup changes found live: views are created and granted through `ManageCustomViews`
+  (`POST /obp/v5.1.0/banks/B/accounts/A/views/ManageCustomViews/target-views`, `.../account-access/grant`).
 
 ## Gaps (what the bank does not enforce), probed by `obp_checks.py --probe-gaps`
 
