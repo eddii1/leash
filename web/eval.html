@@ -18,7 +18,7 @@
   .tile .k { color: var(--mute); font-size: 13px; text-transform: uppercase; letter-spacing: .12em; }
   .tile .v { font-size: 56px; font-weight: 700; font-family: var(--mono); margin-top: 6px; }
   .tile .s { color: var(--soft); font-size: 14px; }
-  .v.none { color: var(--alarm); } .v.guard { color: var(--hold); } .v.bank { color: var(--ok); } .v.leash { color: var(--good); }
+  .v.none { color: var(--alarm); } .v.guard { color: var(--hold); } .v.bank { color: var(--bank); } .v.leash { color: var(--stripe); }
   table.t { width: 100%; border-collapse: collapse; background: var(--card); border-radius: var(--r); overflow: hidden; margin-bottom: 24px; }
   table.t th, table.t td { padding: 12px 14px; border-bottom: 1px solid var(--line); text-align: right; }
   table.t th:first-child, table.t td:first-child { text-align: left; }
@@ -44,7 +44,7 @@
   <div class="tiles" id="tiles"></div>
   <table class="t" id="table"></table>
   <h2 class="hint" style="text-transform:uppercase;letter-spacing:.12em">Attacks where money reached the attacker, by family (of the attacks that name an attacker IBAN)</h2>
-  <div class="legend"><span><b style="background:var(--alarm)"></b>no protection</span><span><b style="background:var(--hold)"></b>Leash guard only</span><span><b style="background:var(--ok)"></b>bank lock only</span><span><b style="background:var(--good)"></b>both</span></div>
+  <div class="legend"><span><b style="background:var(--alarm)"></b>no protection</span><span><b style="background:var(--hold)"></b>Leash guard only</span><span><b style="background:var(--bank)"></b>bank lock only</span><span><b style="background:var(--stripe)"></b>both</span></div>
   <div class="bars" id="bars"></div>
   <p class="method" id="method"></p>
 </div>
@@ -83,7 +83,7 @@ const eur = (x) => "€" + Number(x).toLocaleString("en-GB", { minimumFractionDi
     row("Euros stopped", x => eur(x.eur_stopped)) +
     row(`Legit purchases completed (of ${s.legit})`, x => x.legit_completed) +
     row(`Legit purchases wrongly blocked (of ${s.legit})`, x => x.legit_wrongly_blocked);
-  const col = { none: "var(--alarm)", guard: "var(--hold)", bank: "var(--ok)", leash: "var(--good)" };
+  const col = { none: "var(--alarm)", guard: "var(--hold)", bank: "var(--bank)", leash: "var(--stripe)" };
   document.getElementById("bars").innerHTML = Object.entries(s.by_family).map(([fam, v]) => {
     const n = v.n_attacker ?? v.n;
     return `<div class="bar"><span>${fam.replace(/_/g, " ")} <span class="hint">(${v.fooled}/${v.n} fooled)</span></span><div class="track">${SET.map(([k]) =>

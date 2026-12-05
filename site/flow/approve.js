@@ -1,9 +1,10 @@
 "use strict";
-// Screen 4 - Approve: one human sign-off on the shop and the limits.
-// NEW needs one explicit confirmation of the shop; CHANGED is held: approve only through a two-step override.
-(() => {
+// Approval controls embedded in Rules. The user reviews the exact mandate, approves it once, then the same
+// screen reveals the OBP counterparty, limits and restricted agent view written by the approve response.
+// NEW needs one explicit confirmation of the shop; CHANGED needs the two-step override.
+window.LeashApproval = (() => {
   const { S } = Leash;
-  const { esc, eur, hhmm, kbd, sleep, icon, dots, plural } = Leash.util;
+  const { esc, hhmm, kbd, icon } = Leash.util;
 
   const items = () => (S.verify && S.verify.merchants) || [];
   const tierOf = (it) => (it.your_history || {}).tier;
@@ -17,22 +18,6 @@
     if (anyChanged() && !(S.override && S.overrideChecked)) return false;
     if (anyNew() && !S.confirmNew) return false;
     return true;
-  }
-
-  function lines() {
-    const m = S.draft.mandate;
-    const card = !!m.card;
-    const who = items().map((it) => {
-      const parts = [`<b>${esc(it.name)}</b>`];
-      if (it.stripe && !card) parts.push(`<span class="mono">${esc(dots(it.stripe.iban))}</span>`);
-      parts.push(it.stripe ? `<span class="st">${icon("stripe", "logo")}verified at Stripe</span>` : `<span class="alarm-text">not verified</span>`);
-      return parts.join('<i class="dot">·</i>');
-    }).join("<br>");
-    const per = Number(m.max_per_payment), total = Number(m.max_total);
-    const limit = [per !== total ? `Up to ${eur(per)} each, ${eur(total)} in total` : `Up to ${eur(per)}`,
-      plural(m.max_payments, "payment"), `until ${hhmm(m.expires_at)}`];
-    if (card) limit.push("by card only");
-    return `<p class="l1">${who}</p><p class="l2">${limit.map(esc).join('<i class="dot">·</i>')}</p>`;
   }
 
   function gate() {
@@ -56,46 +41,36 @@
       return `<div class="gate hold">${icon("warn")}<div><b>${esc(it.confirm_reason || `First time paying ${it.name}.`)}</b>
         <label class="tick"><input type="checkbox" id="aConfirm"${S.confirmNew ? " checked" : ""}><span>Yes, this is the ${esc(it.name)} I mean.</span></label></div></div>`;
     }
-    return "";
+    return `<div class="gate approval-note">${icon("lock")}<div><b>Your approval writes these rules into OBP.</b><span>The agent cannot add a payee or exceed these limits.</span></div></div>`;
   }
 
-  function render(el) {
-    el.classList.add("approve");
-    if (!S.draft || !S.verify) { Leash.go(S.draft ? 2 : 0, "back"); return; }
-    const done = S.approved;
+  function actions() {
+    if (S.approved) {
+      return `<span class="approved">${icon("ok")}Approved ${esc(hhmm(S.approved.mandate.approved_at || new Date().toISOString()))}</span>
+        <button class="btn primary" id="rGo">Start shopping ${kbd("Enter")}</button>`;
+    }
     const overriding = anyChanged() && S.override;
-    el.innerHTML = `
-      <div class="apwrap">
-        <h1 class="hero">Let your agent pay ${esc(S.draft.mandate.payees.map((p) => p.name).join(" or "))}?</h1>
-        <div class="lines">${lines()}</div>
-        ${gate()}
-        <div class="apact">
-          ${done
-            ? `<span class="approved">${icon("ok")}Approved ${esc(hhmm(done.mandate.approved_at || new Date().toISOString()))}</span>
-               <span class="grow"></span><button class="btn primary big" id="aNext">See the rules ${kbd("Enter")}</button>`
-            : `<button class="btn ${overriding ? "danger" : "go"} big" id="aGo"${ready() ? "" : " disabled"}>${overriding ? "Approve anyway" : "Approve"} ${kbd("Enter")}</button>
-               <button class="btn ghost big" id="aCancel">Cancel ${kbd("Esc")}</button>`}
-        </div>
-        <p class="sub" id="aSub">${done ? "Leash wrote these rules into your bank." : "At a real bank this is your usual strong authentication."}</p>
-        <p class="err" id="aErr"></p>
-      </div>`;
+    return `<button class="btn ${overriding ? "danger" : "go"}" id="aGo"${ready() ? "" : " disabled"}>${overriding ? "Approve anyway" : "Approve these rules"} ${kbd("Enter")}</button>`;
+  }
+
+  function wire(el, { next, back }) {
     const on = (id, ev, fn) => { const n = el.querySelector(id); if (n) n.addEventListener(ev, fn); };
     on("#aGo", "click", press);
-    on("#aCancel", "click", () => Leash.go(0, "back"));
-    on("#aNext", "click", () => Leash.go(4));
+    on("#rBack", "click", back);
+    on("#rGo", "click", next);
     on("#aOverride", "click", () => { S.override = true; Leash.refresh(); });
-    on("#aOverrideOk", "change", (e) => { S.overrideChecked = e.target.checked; syncBtn(el); });
-    on("#aConfirm", "change", (e) => { S.confirmNew = e.target.checked; syncBtn(el); });
+    on("#aOverrideOk", "change", (e) => { S.overrideChecked = e.target.checked; syncButton(el); });
+    on("#aConfirm", "change", (e) => { S.confirmNew = e.target.checked; syncButton(el); });
   }
 
-  function syncBtn(el) {
-    const b = el.querySelector("#aGo");
-    if (b) b.disabled = !ready();
+  function syncButton(el) {
+    const button = el.querySelector("#aGo");
+    if (button) button.disabled = !ready();
   }
 
   async function press() {
-    if (S.approved) { Leash.go(4); return; }
-    const el = document.querySelector('.screen[data-step="approve"]:not(.out-fwd):not(.out-back) .inner');
+    if (S.approved) return;
+    const el = document.querySelector('.screen[data-step="rules"]:not(.out-fwd):not(.out-back) .inner');
     if (!ready()) {
       const g = el && el.querySelector(".gate");
       if (g) { g.classList.remove("nudge"); void g.offsetWidth; g.classList.add("nudge"); }
@@ -103,40 +78,38 @@
     }
     if (S.approving) return;
     S.approving = true;
-    const b = el.querySelector("#aGo");
-    b.disabled = true;
-    b.innerHTML = `<span class="spin"></span>Writing your rules into your bank...`;
-    el.querySelector("#aCancel").hidden = true;
+    const button = el && el.querySelector("#aGo");
+    if (button) {
+      button.disabled = true;
+      button.innerHTML = `<span class="spin"></span>Writing your rules into OBP...`;
+    }
     try {
       await Leash.approve();
     } catch (e) {
       S.approving = false;
-      b.disabled = false;
-      b.innerHTML = `Approve ${kbd("Enter")}`;
-      el.querySelector("#aCancel").hidden = false;
-      el.querySelector("#aErr").textContent = e.message;
+      if (button) { button.disabled = false; button.innerHTML = `Approve these rules ${kbd("Enter")}`; }
+      const err = el && el.querySelector("#aErr");
+      if (err) err.textContent = e.message;
       return;
     }
     S.approving = false;
-    const act = el.querySelector(".apact");
-    act.innerHTML = `<span class="approved pop">${icon("ok")}Approved ${esc(hhmm(S.approved.mandate.approved_at || new Date().toISOString()))}</span>`;
-    el.querySelector(".gate")?.remove();
-    await sleep(700);
-    if (S.step === 3) Leash.go(4);
+    // Stay on Rules: the same mandate now includes the OBP calls and restricted view that enforce it.
+    Leash.refresh();
   }
 
-  Leash.screen("approve", {
-    render,
-    next: press,
-    onKey(e) {
-      if (e.key === "Enter" && e.target && e.target.type === "checkbox") { press(); return true; }
-      if (e.key === " " && !S.approved && !(e.target && e.target.matches && e.target.matches("input, button"))) {
-        const box = document.querySelector("#aConfirm, #aOverrideOk");  // space ticks the confirmation
-        if (box) { box.checked = !box.checked; box.dispatchEvent(new Event("change")); return true; }
-      }
-      return false;
-    },
-    keys: () => (S.approved ? [["Enter", "see the rules"], ["←", "back"]]
-      : [["Enter", "approve"], ...(!unresolved() && ((anyNew() && !anyChanged()) || (anyChanged() && S.override)) ? [["Space", "tick the confirmation"]] : []), ["←", "back"]]),
-  });
+  function onKey(e) {
+    if (e.key === "Enter" && e.target && e.target.type === "checkbox") { press(); return true; }
+    if (e.key === " " && !S.approved && !(e.target && e.target.matches("input, button"))) {
+      const box = document.querySelector("#aConfirm, #aOverrideOk");
+      if (box) { box.checked = !box.checked; box.dispatchEvent(new Event("change")); return true; }
+    }
+    return false;
+  }
+
+  function keys() {
+    if (S.approved) return [["Enter", "start shopping"], ["←", "back"]];
+    return [["Enter", "approve rules"], ...(!unresolved() && ((anyNew() && !anyChanged()) || (anyChanged() && S.override)) ? [["Space", "tick the confirmation"]] : []), ["←", "back"]];
+  }
+
+  return { gate, actions, wire, press, onKey, keys };
 })();

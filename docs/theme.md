@@ -15,10 +15,10 @@ Look at home next to stripe.com, Docs and the Dashboard, but stay Leash: keep th
 | `--text` | #0A2540 | headings, values; also the neutral action colour (primary button, current step) |
 | `--text-soft` / `--text-muted` / `--text-faint` | #425466 / #697386 / #A3ACB9 | body / secondary / disabled only |
 | `--border` / `--border-strong` / `--divider` | #E3E8EE / #C1C9D2 / #EBEEF1 | lines |
-| `--ok` (text, bg, border) | #0B8A4F (#006F3A, #D7F7C2, #A6EB84) | allowed, paid |
-| `--bad` | #DF1B41 (#B3093C, #FFE7F2, #FFCCDF) | refused, attacker |
+| `--ok` (text, bg, border) | #0B8A4F (#006F3A, #D7F7C2, #A6EB84) | legitimate approval and payment success only |
+| `--bad` | #DF1B41 (#B3093C, #FFE7F2, #FFCCDF) | attacker and unprotected payment |
 | `--warn` | #E8A30B (#A82C00, #FCEDB9, #FCD579) | attention, still open |
-| `--stripe` | #635BFF (#533AFD, #EEEDFF, #C9C6FF) | a fact from Stripe only |
+| `--stripe` | #635BFF (#533AFD, #EEEDFF, #C9C6FF) | Leash brand, protection and selected states, Stripe facts |
 | `--bank` | #3C4F69 (#EEF2F7, #C7D2E0) | your bank (OBP) |
 | `--code-*` | bg #0A2540, keys #80E9FF, strings #A2F5BF, numbers #FFCB8E, bool #F7B3F7 | code/JSON panels |
 
@@ -38,7 +38,7 @@ System stack only, no web fonts. Sizes unchanged (`--fs-hero` ... `--fs-proof`).
 
 ## Do / don't
 - Do: white cards on #F6F9FC, soft layered shadows, 1px borders, radius 8-16.
-- Do: blurple only for Stripe facts. Primary is navy so each colour keeps one meaning.
+- Do: blurple for Leash branding, protection, selected states and Stripe facts. Keep green only for legitimate approval and payment success. Primary is navy.
 - Don't: glows, white tints, neon text, gradients on buttons or text.
 - Don't: white text on `--warn`; use `--warn-text` on `--warn-bg`.
 

@@ -46,7 +46,7 @@ shop hijacks the agent; the payment still cannot reach the attacker.
 | `data/attacks.json`, `data/legit.json` | Eval corpus. |
 | `src/leash/investigate.py`, `src/leash/shops/forensics.py` | The investigator: after a run with a payment, finds where and how a page lied (`docs/investigator.md`). |
 | `src/leash/compiler.py`, `guard.py`, `enforce.py`, `agent.py`, `receipt.py`, `eval.py`, `adversarial.py`, `server.py` | Core. |
-| `web/` | The 7-screen demo UI (Ask, Understand, Check, Approve, Rules, Shop, Result); `site/` is its static copy (`scripts/build_static.py`). |
+| `web/` | The 6-screen demo UI (Ask, Understand, Check, Rules, Shop, Result); approval is embedded in Rules. `site/` is its static copy (`scripts/build_static.py`). |
 
 ## Shops contract (`src/leash/shops/`)
 - `data/merchants.json`: list of `Merchant` (`slug,name,domain,iban,category`). Five legit Milan-flavoured

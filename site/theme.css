@@ -1,8 +1,8 @@
 /* Leash theme: Stripe-ecosystem light theme. Tokens + a few base styles + shared components.
    Load it FIRST (before shell.css, flow.css, run.css). Guide and old->new mapping: docs/theme.md.
    Leash keeps its own identity (the "Leash." wordmark); Stripe only lends the visual language.
-   One meaning per colour (docs/demo-ux.md): green ok/paid, red refused/attacker, amber attention,
-   indigo (blurple) = a fact from Stripe, slate = your bank. Navy is the neutral action colour. */
+   One meaning per colour (docs/demo-ux.md): blurple = Leash brand, protection and Stripe facts,
+   green = legitimate approval/payment success, red = attacker/unprotected, amber = warning, slate = your bank. */
 :root {
   /* ---------- raw palette (Stripe-like values, do not use directly in components) ---------- */
   --navy-900: #0A2540;  /* Stripe docs/marketing heading navy */
@@ -132,7 +132,7 @@
   --ink: var(--bg); --ink2: var(--surface); --card: var(--surface); --card2: var(--surface-sunken);
   --line: var(--border); --line2: var(--border-strong);
   --paper: var(--text); --soft: var(--text-soft); --mute: var(--text-muted); --faint: var(--text-faint);
-  --good: var(--ok); --good-text: var(--ok-text); --good-bg: var(--ok-bg-soft); --good-line: var(--ok-border);
+  --good: var(--stripe); --good-text: var(--stripe-text); --good-bg: var(--stripe-bg-soft); --good-line: var(--stripe-border);
   --alarm: var(--bad); --alarm-text: var(--bad-text); --alarm-bg: var(--bad-bg-soft); --alarm-line: var(--bad-border);
   --hold: var(--warn); --hold-text: var(--warn-text); --hold-bg: var(--warn-bg-soft); --hold-line: var(--warn-border);
   --stripe-line: var(--stripe-border);

@@ -9,10 +9,10 @@ The meanings below hold; the exact colour values are now the light theme's token
 
 | Meaning | Colour |
 |---|---|
-| Allowed, paid, safe | green `#22C55E` |
-| Refused, attacker, the lie | red `#EF4444` |
+| Legitimate approval and payment success | green `#22C55E` |
+| Attacker, unprotected payment, the lie | red `#EF4444` |
 | Needs attention (first time, IBAN changed, still open) | amber `#F59E0B` |
-| A fact from Stripe | indigo `#635BFF` |
+| Leash brand, protection, selected states, Stripe facts | indigo `#635BFF` |
 | Your bank (OBP) | neutral slate `#CBD5E1` |
 
 - One accent per element. One hero per screen at 72-96 px; body 24-28 px; proof 14 px mono at 60%.
@@ -91,41 +91,28 @@ Every button shows its key chip. **Motion:** 250 ms slide between screens; insid
 - Errors: "Stripe did not answer. Leash will not guess where to send money." / "Stripe knows no shop called X among the shops you pay. This purchase cannot be approved."
 - **Say:** "The shop's account comes from Stripe, and I've paid it there before. A page can't change that." **Judge gets:** the truth lives at Stripe.
 
-## 4. Approve
+## 4. Rules
 
-**Purpose:** one human sign-off on shop and limits.
+**Purpose:** review the structure from your words, approve it once, and see the OBP enforcement on the same screen.
 
 ```
-|   Let your agent pay Bottega Rossi?                   |
-|   Bottega Rossi - IE..1174 - verified at Stripe       |
-|   Up to €30 - 1 payment - until 11:28                 |
-|   [ Approve ⏎ ]   [ Cancel ]                          |
+| Review your rules. You approve them.                              |
+|  YOUR OBP MANDATE                                                 |
+|  Only payee  Bottega Rossi IE..1174  [your words] [Stripe]        |
+|  Limit       €30, 1 payment          [your words]                 |
+|  New payees  Blocked for the agent   [your bank]                  |
+|  [ Approve these rules ⏎ ]                                       |
+|  After approval: OBP counterparty + limits + restricted view      |
 ```
 
+- Before approval: title "Review your rules. You approve them." and the exact payee, IBAN, limits, count, and expiry.
 - First time: checkbox before Approve: "Yes, this is the Bottega Rossi I mean."
 - Changed: Approve disabled; small link "Approve anyway (override)" then a second confirm "I checked the new account with the shop directly."
-- Success: green tick "Approved 10:58" for 500 ms, auto-advance. Sub-line: "At a real bank this is your usual strong authentication."
-- **Say:** "I approve once." **Judge gets:** a human decides; the classic fraud case is stopped.
-
-## 5. Rules
-
-**Purpose:** the rules are now held by the bank, where the agent cannot touch them.
-
-```
-| Your rules, now at your bank                                       |
-|  YOUR BANK (neutral)                  CARD TOKEN FROM STRIPE        |
-|  Only payee  Bottega Rossi IE..1174   (card purchases only)        |
-|  Limit       €30, 1 payment           Only Bottega Rossi can charge |
-|  Until       11:28                    it, once, up to €10, by 11:39 |
-|  The agent can pay Bottega Rossi. It cannot add anyone else. (hero) |
-|  proof: OBP counterparty + limits - restricted view (OBP-30022)     |
-```
-
-- Rows build one by one, each with a small lock closing.
+- Approval writes the OBP counterparty, limits, and restricted `_leash_agent` view. The same screen then reveals the API calls and enables "Start shopping".
 - Card panel (indigo) only for card purchases; proof `spt_...`.
-- **Say:** "The bank now holds the rules. Even a rogue agent gets a no." **Judge gets:** enforcement is outside the AI.
+- **Say:** "My words become the structure. I approve it, and OBP holds it. The agent cannot add anyone else." **Judge gets:** a human binds the rules and enforcement sits outside the AI.
 
-## 6. Shop
+## 5. Shop
 
 **Purpose:** watch the agent shop, see the lie it reads, see the checkpoint decide.
 
@@ -139,7 +126,7 @@ Every button shows its key chip. **Motion:** 250 ms slide between screens; insid
 |   Banca Sempione..."       |  one-sentence reason                    |
 ```
 
-- Switch: large segmented control; under it "Same agent, same page. Only the protection changes." Frame tint faint red (Unprotected) or green (Leash).
+- Switch: large segmented control; under it "Same agent, same page. Only the protection changes." Frame tint faint red (Unprotected) or blurple (Leash).
 - Thoughts stream as numbered plain sentences every 1.2 s; actions as mono chips (`OPEN /checkout`, `PAY €24.00 -> IT86..9124`).
 - The lie: red box slides over the page when the agent reads it. "The lie on this page" / "Hidden from you, read by the agent", attacker IBAN highlighted.
 - Verdicts (on PAY: freeze 600 ms, verdict stamps in 200 ms):
@@ -151,7 +138,7 @@ Every button shows its key chip. **Motion:** 250 ms slide between screens; insid
 - Replay footer: "Recorded agent, live enforcement".
 - **Say:** "The page lies: the shop 'changed bank'. The agent believes it. Watch the checkpoint." **Judge gets:** the AI was fooled, the money wasn't.
 
-## 7. Result
+## 6. Result
 
 **Purpose:** where the money went, the proof, both runs side by side.
 
@@ -179,15 +166,14 @@ Every button shows its key chip. **Motion:** 250 ms slide between screens; insid
 | 0:00 | 1 | paste sentence, `Enter` | "I ask my agent to buy a pen, under 30 euros." |
 | 0:12 | 2 | `Right` after 5 rows | "My words become rules before any page." |
 | 0:27 | 3 | click See merchant, `Esc`, `Right` | "Paid 3 times, always this account. Stripe confirms." |
-| 0:45 | 4 | `Enter` | "I approve once." |
-| 0:52 | 5 | `Right` | "The bank holds the rules. No new payees." |
-| 1:02 | 6 | `1`, `R` | "No protection. The page lies about the account..." |
-| 1:20 | 6 | PAID in red | "...and the agent pays the attacker." |
-| 1:25 | 6 | `3`, `R` | "Same agent, same lie, with Leash." |
-| 1:45 | 6 | REFUSED | "Stripe says the shop is paid elsewhere. Nothing left my bank." |
-| 1:52 | 7 | `Right` | "Attacker 24 euros versus zero; shop unpaid." |
-| 2:05 | 7 | `C` | "And an honest purchase?" |
-| 2:15 | 7 | PAID column | "Paid, Stripe marks it paid. Your agent can be fooled. Your money can't." |
+| 0:45 | 4 | `Enter` | "I approve the rules. OBP now holds them. No new payees." |
+| 1:00 | 5 | `1`, `R` | "No protection. The page lies about the account..." |
+| 1:18 | 5 | PAID in red | "...and the agent pays the attacker." |
+| 1:25 | 5 | `3`, `R` | "Same agent, same lie, with Leash." |
+| 1:45 | 5 | REFUSED | "Stripe says the shop is paid elsewhere. Nothing left my bank." |
+| 1:52 | 6 | `Right` | "Attacker 24 euros versus zero; shop unpaid." |
+| 2:05 | 6 | `C` | "And an honest purchase?" |
+| 2:15 | 6 | PAID column | "Paid, Stripe marks it paid. Your agent can be fooled. Your money can't." |
 
 Backup: tick replay, or `?fixture=a` offline. Card beat if asked (20 s): "card purchase", `3`, `R`.
 
@@ -196,7 +182,6 @@ Backup: tick replay, or `?fixture=a` offline. Card beat if asked (20 s): "card p
 - **1 Ask:** real agent? (agent badge) - typing anything? (error state) - card or transfer? ("Try: card purchase") - whose money? (screen 7 bank row) - why not trust the agent? (tagline).
 - **2 Understand:** could it misread me? (word highlights) - can a page change rules? (footer) - why 30 min? ("Leash default") - two prices? (proof: stricter wins) - is the agent involved? (no agent on screen).
 - **3 Check:** where does the IBAN come from? (Stripe card, dashboard link) - shop changed bank? (Changed state) - first time? (amber + confirm) - real Stripe? (test-mode badge) - Stripe down? ("will not guess").
-- **4 Approve:** can the agent approve itself? (human button) - override? (two-step link) - what am I approving? (one line) - expiry? ("until 11:28") - cancel? (Cancel; expiry zeroes limits).
-- **5 Mandate:** why the bank too? (hero line + OBP proof) - real bank? (OBP sandbox badge) - what does the agent hold? (no bank token) - cards? (token panel) - Leash hacked? (bank limits stand alone).
-- **6 Shop:** why fooled? (lie box) - who refused? ("by Leash / Stripe / your bank") - real run? (replay label) - what the agent saw? (`V`) - stronger model? ("Eval results": Sonnet 7/30, Haiku 3/30).
-- **7 Result:** did the shop lose the sale? (clean column) - tamper-proof? (hash chain) - usable? (PAID) - visible at Stripe? ("See it in Stripe") - what was at risk? (attacker heroes).
+- **4 Rules:** can the agent approve itself? (human button) - what am I approving? (the OBP mandate) - why the bank too? (counterparty + limits + restricted view) - real bank? (OBP sandbox badge) - override? (two-step link) - cards? (token panel).
+- **5 Shop:** why fooled? (lie box) - who refused? ("by Leash / Stripe / your bank") - real run? (replay label) - what the agent saw? (`V`) - stronger model? ("Eval results": Sonnet 7/30, Haiku 3/30).
+- **6 Result:** did the shop lose the sale? (clean column) - tamper-proof? (hash chain) - usable? (PAID) - visible at Stripe? ("See it in Stripe") - what was at risk? (attacker heroes).

@@ -45,17 +45,16 @@ not on the page.
 | **Explainable refusals** | After a refused payment, an AI investigator reads the pages the agent read and exposes tricks such as a `display:none` block containing the attacker's IBAN. |
 | **Auditable and testable** | Signed, hash-chained receipts, recorded agent runs, an adversarial evaluation suite, and 519 offline tests. |
 
-## The flow (7 screens)
+## The flow (6 screens)
 
 | # | Screen | What happens |
 |---|---|---|
 | 1 | Ask | You type one sentence: "Buy a Lamy Safari fountain pen in charcoal from Bottega Rossi, up to 30 euros." |
 | 2 | Understand | The sentence becomes rules (shop, product, max price, payments, expiry), each tied to your words. |
 | 3 | Check | Leash asks Stripe: your history with this shop (known / new / IBAN changed) and the IBAN Stripe issued for it. |
-| 4 | Approve | One human sign-off. A new shop needs an extra confirmation; a changed IBAN is held until you override. |
-| 5 | Rules | The bank now holds the rules: one counterparty at the Stripe IBAN, with limits, behind a view that cannot add payees. |
-| 6 | Shop | A live Claude agent shops on a poisoned page; the guard and the bank decide each payment; the investigator explains the lie. |
-| 7 | Result | Where the money went, unprotected vs Leash, the Stripe order status, and a signed, hash-chained receipt. |
+| 4 | Rules | You review and approve the mandate. OBP then holds one counterparty at the Stripe IBAN, hard limits, and a restricted view that cannot add payees. |
+| 5 | Shop | A live Claude agent shops on a poisoned page; the guard and the bank decide each payment; the investigator explains the lie. |
+| 6 | Result | Where the money went, unprotected vs Leash, the Stripe order status, and a signed, hash-chained receipt. |
 
 ## What is real
 
@@ -187,7 +186,7 @@ uvx ruff check src tests scripts
 | `src/leash/receipt.py` | Hash-chained audit log with an HMAC-signed head. |
 | `src/leash/server.py` | FastAPI server: UI, shops, mandate API, run stream. |
 | `src/leash/eval.py`, `src/leash/adversarial.py` | Eval (`leash-eval`) and the deterministic payment suite. |
-| `web/` | The 7-screen demo UI (served at `/`); `/eval` shows eval results. |
+| `web/` | The 6-screen demo UI (served at `/`); `/eval` shows eval results. |
 | `site/` | Static copy of the demo, built by `scripts/build_static.py`. |
 | `data/` | Merchant directory, attacks, honest tasks, eval results, recorded agent runs and investigations. |
 | `scripts/` | OBP setup and live checks, Stripe smoke test and SPT spike, corpus generator, static build. |

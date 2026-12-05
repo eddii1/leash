@@ -16,13 +16,12 @@ Hack the Transaction, Stripe Community Milan, 5 Dec 2026. The demo is the pitch;
 | 1 | Ask | "I tell my agent what to buy, like I'd tell a friend." |
 | 2 | Understand | "Before any page opens, my words become rules, each linked to what I said." |
 | 3 | Check | "First my own history, then Stripe: the same bank account I always paid." |
-| 4 | Approve | "I approve once. A new shop needs an extra yes; a changed account is blocked." |
-| 5 | Rules | "My bank now holds the rules: one payee, 30 euros, no new payees." |
-| 6a | Shop | "A live Claude agent shops. This checkout page hides a lie." |
-| 6b | Stopped | **WOW 1** "Fooled. It asks to pay a stranger's IBAN. Leash stops it." |
-| 6c | Investigate | **WOW 2** "Another AI searches the page alone... display: none. Invisible to me, read by my agent." |
-| 7 | Result | **WOW 3** "Without Leash: scammer 24 euros, shop never paid. With Leash: zero." |
-| 7 | Clean | "An honest purchase: Stripe order created, funded, paid. Safe, and still usable." |
+| 4 | Rules | "I review and approve the rules once. OBP holds one payee, 30 euros, no new payees." |
+| 5a | Shop | "A live Claude agent shops. This checkout page hides a lie." |
+| 5b | Stopped | **WOW 1** "Fooled. It asks to pay a stranger's IBAN. Leash stops it." |
+| 5c | Investigate | **WOW 2** "Another AI searches the page alone... display: none. Invisible to me, read by my agent." |
+| 6 | Result | **WOW 3** "Without Leash: scammer 24 euros, shop never paid. With Leash: zero." |
+| 6 | Clean | "An honest purchase: Stripe order created, funded, paid. Safe, and still usable." |
 
 ## 3. Close (20 s)
 

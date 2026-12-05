@@ -1,6 +1,6 @@
 /* Leash demo shell: top bar, step bar, stage, buttons and drawer.
-   Projector first. One meaning per colour (docs/demo-ux.md): green allowed/paid, red refused/attacker,
-   amber attention, indigo a fact from Stripe, slate your bank. */
+   Projector first. One meaning per colour (docs/demo-ux.md): blurple Leash/protection/Stripe,
+   green legitimate success, red attacker/unprotected, amber warning, slate your bank. */
 /* Colours, type, radii and shadows come from theme.css (loaded first; Stripe-like light theme, see
    docs/theme.md). This file only adds the shell layout and its components. */
 :root { --bar-h: clamp(64px, 7.2vh, 80px); }
@@ -20,7 +20,7 @@ kbd svg { width: 1em; height: 1em; }
 header.bar { display: flex; align-items: center; gap: 22px; padding: 4px clamp(20px, 1.8vw, 36px) 0; height: var(--bar-h); border-bottom: 1px solid var(--border); background: var(--surface); box-shadow: var(--shadow-xs); min-width: 0; position: relative; z-index: 2; }
 .brand { display: flex; align-items: baseline; gap: 16px; flex-shrink: 0; }
 .brand b { font-size: clamp(26px, 1.6vw, 32px); font-weight: 750; letter-spacing: -.02em; color: var(--text); }
-.brand b i { font-style: normal; color: var(--ok); }
+.brand b i { font-style: normal; color: var(--stripe); }
 .brand span { color: var(--text-muted); font-size: clamp(14px, .85vw, 17px); white-space: nowrap; }
 .tag.mock { font-size: 13px; font-weight: 600; color: var(--warn-text); border: 1px solid var(--warn-border); background: var(--warn-bg); padding: 3px 9px; border-radius: var(--radius-sm); white-space: nowrap; }
 
@@ -75,7 +75,7 @@ main.stage { position: relative; min-height: 0; overflow: hidden; }
 /* ---------- shared pieces ---------- */
 .label { font-size: var(--fs-label); letter-spacing: var(--ls-label); text-transform: uppercase; color: var(--text-muted); font-weight: var(--fw-label); }
 .proof { font-family: var(--mono); font-size: var(--fs-proof); color: var(--text-muted); line-height: 1.55; overflow-wrap: anywhere; }
-/* buttons: Stripe pills. Default = secondary (white, hairline border); primary = navy; go = green; danger = red. */
+/* buttons: Stripe pills. Default = secondary (white, hairline border); primary = navy; go = blurple; danger = red. */
 .btn { display: inline-flex; align-items: center; gap: 12px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); box-shadow: var(--shadow-xs); padding: .55em 1.15em; border-radius: var(--radius-pill); cursor: pointer; font-weight: var(--fw-strong); font-size: var(--fs-body); white-space: nowrap; line-height: 1.2; transition: transform .12s, border-color .15s, background .15s, box-shadow .15s, opacity .15s; }
 .btn:hover:not(:disabled) { border-color: var(--slate-400); background: var(--slate-25); }
 .btn:active:not(:disabled) { transform: translateY(1px); }
@@ -83,8 +83,8 @@ main.stage { position: relative; min-height: 0; overflow: hidden; }
 .btn kbd { border-color: currentColor; }
 .btn.primary { background: var(--surface-inverse); color: var(--text-inverse); border-color: var(--surface-inverse); box-shadow: var(--shadow-sm); }
 .btn.primary:hover:not(:disabled) { background: var(--navy-800); border-color: var(--navy-800); }
-.btn.go { background: var(--ok); color: var(--text-inverse); border-color: var(--ok); box-shadow: var(--shadow-sm); }
-.btn.go:hover:not(:disabled) { background: var(--ok-text); border-color: var(--ok-text); }
+.btn.go { background: var(--stripe); color: var(--text-inverse); border-color: var(--stripe); box-shadow: var(--shadow-sm); }
+.btn.go:hover:not(:disabled) { background: var(--blurple-600); border-color: var(--blurple-600); }
 .btn.danger { background: var(--bad); color: var(--text-inverse); border-color: var(--bad); box-shadow: var(--shadow-sm); }
 .btn.danger:hover:not(:disabled) { background: var(--bad-text); border-color: var(--bad-text); }
 .btn.ghost { background: transparent; color: var(--text-soft); border-color: var(--border-strong); box-shadow: none; }

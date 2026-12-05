@@ -10,7 +10,7 @@ Open `index.html` through a web server. Use `Left` and `Right` to navigate, `F` 
 
 1. Product promise and animated GIF A.
 2. The poisoned-page problem and the 60-run smoke-test results.
-3. Mandate compilation, Stripe verification, human approval, and independent enforcement.
+3. Why prompt injection cannot redirect the payment: user-owned structure, approval, the deterministic guard, and the OBP counterparty, limits, and restricted view.
 4. Unprotected versus protected outcomes with product screenshots.
 5. Investigator evidence, interactive demo, and source-code links.
 

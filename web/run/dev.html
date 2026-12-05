@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Leash run module - dev harness</title>
-<!-- Mounts screens 6-7 (run.js) without the shell: creates a mandate for ?scenario=, verifies and approves
+<!-- Mounts screens 5-6 (run.js) without the shell: creates a mandate for ?scenario=, verifies and approves
      it through the API, then calls LeashRun.mount. ?setting=none|leash|bank|guard, ?replay=1, ?auto=1,
      ?speed=0.3, ?fixture=a..e (offline recordings). Keys as on stage; Enter/arrows/N are handled here. -->
 <link rel="stylesheet" href="../theme.css">
@@ -13,7 +13,7 @@
   html, body { margin: 0; height: 100%; }
   body { display: grid; grid-template-rows: 72px minmax(0, 1fr) 46px; overflow: hidden; }
   header { display: flex; align-items: center; gap: 18px; padding: 0 28px; border-bottom: 1px solid var(--border); background: var(--surface); }
-  header b { font-size: 28px; font-weight: 600; letter-spacing: -.02em; } header b i { font-style: normal; color: var(--ok); }
+  header b { font-size: 28px; font-weight: 600; letter-spacing: -.02em; } header b i { font-style: normal; color: var(--stripe); }
   header span { color: var(--text-muted); font-size: 15px; }
   header select { margin-left: auto; background: var(--surface); color: var(--text); border: 1px solid var(--border-strong); border-radius: var(--radius-md); padding: 7px 10px; font-size: 14px; }
   #host { position: relative; min-height: 0; padding: 0; }

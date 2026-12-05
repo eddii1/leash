@@ -371,6 +371,6 @@
       }
       return false;
     },
-    keys: () => [["Enter", "approve"], ["H", "your history"], ["M", "see merchant"], ...(allCalls().length ? [["E", "Stripe calls"], ["P", "demo / production"]] : []), ["←", "back"]],
+    keys: () => [["Enter", "review rules"], ["H", "your history"], ["M", "see merchant"], ...(allCalls().length ? [["E", "Stripe calls"], ["P", "demo / production"]] : []), ["←", "back"]],
   });
 })();

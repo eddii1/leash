@@ -1,9 +1,8 @@
 "use strict";
-// Screen 5 - Rules: the approved mandate, now held by the bank (OBP counterparty + limits, restricted view)
-// and, for a card purchase, by Stripe (a token only the merchant can charge).
-// Left: the rules in plain words, each with where it came from (your words, Stripe, a Leash default).
-// Right: the OBP calls that wrote them (approve response `bank.obp`), key fields highlighted and linked to
-// the rule they enforce (hover or click a rule).
+// Screen 4 - Rules: review and approve the mandate, then see it held by the bank (OBP counterparty + limits,
+// restricted view) and, for a card purchase, by Stripe (a token only the merchant can charge).
+// Left: rules in plain words and their sources. Right after approval: the OBP calls that wrote them, with key
+// fields highlighted and linked to the rule they enforce.
 (() => {
   const { S } = Leash;
   const { esc, eur, hhmm, kbd, sleep, icon, dots, plural, norm, ibanFull } = Leash.util;
@@ -15,7 +14,7 @@
     const m = res.mandate;
     const b = res.bank || {};
     return {
-      mode: b.mode || res.bank_mode,
+      mode: b.mode || res.bank_mode || S.cfg.bank_mode,
       counterparties: b.counterparties || m.payees.map((p) => ({ name: p.name, iban: p.iban, counterparty_id: p.counterparty_id })),
       limits: b.limits || { per_payment: m.max_per_payment, total: m.max_total, payments: m.max_payments },
       view: b.view || null,
@@ -33,6 +32,7 @@
     return (r && r.source) || fallback;
   }
   const isDefault = (how, k) => typeof how[k] === "string" && /\bdefault\b/i.test(how[k]);
+  const itemsHaveStripe = () => ((S.verify && S.verify.merchants) || []).some((it) => it.stripe);
   function tag(text) {
     const t = String(text || "");
     const cls = /stripe/i.test(t) ? "stripe" : /default/i.test(t) ? "dflt" : /bank|obp/i.test(t) ? "bank" : "words";
@@ -101,8 +101,9 @@
 
   function render(el, { animate }) {
     el.classList.add("rules-screen");
-    const res = S.approved;
-    if (!res) { Leash.go(3, "back"); return; }
+    if (!S.draft || !S.verify) { Leash.go(S.draft ? 2 : 0, "back"); return; }
+    const approved = !!S.approved;
+    const res = S.approved || { mandate: S.draft.mandate };
     const m = res.mandate;
     const b = bank(res);
     PAYEE_IBANS = new Set(b.counterparties.map((c) => norm(c.iban)).filter(Boolean));
@@ -113,7 +114,7 @@
     const limit = per === total ? eur(per) : `${eur(per)} each, ${eur(total)} in total`;
     const who = b.counterparties.map((c) => c.name).join(" or ");
     const bankName = b.mode === "live" ? "OBP sandbox" : "OBP simulator";
-    const ibanFromStripe = (res.stripe || []).length > 0;
+    const ibanFromStripe = (res.stripe || []).length > 0 || itemsHaveStripe();
     const rows = [
       { k: "Only payee", g: "payee iban",
         v: b.counterparties.map((c) => `<span class="pay"><span class="pname">${esc(c.name)}</span>${c.iban ? `<button class="ibanchip" type="button" title="Show it in what Leash sent your bank">${icon("stripe", "logo")}<span class="mono">${esc(ibanFull(c.iban))}</span></button>` : ""}</span>`).join(""),
@@ -129,11 +130,11 @@
     const obp = b.obp.length > 0;
     const tabs = b.obp.map((c, i) => `<button class="${i ? "" : "on"}" data-t="${i}"><span class="n">${i + 1}</span>${esc(titleOf(c, i).short)}</button>`).join("");
     el.innerHTML = `<div class="mid">
-      <h1 class="title">Your rules, now at your bank</h1>
+      <h1 class="title">${approved ? "Your rules, now at your bank" : "Review your rules. You approve them."}</h1>
       <div class="rgrid${obp ? " withobp" : ""}${card ? " withcard" : ""}">
         <div class="rleft">
           <section class="panel bankp">
-            <div class="phead">${icon("bank")}Your bank enforces these<span class="pmode">${esc(bankName)}</span></div>
+            <div class="phead">${icon("bank")}${approved ? "Your bank enforces these" : "Your OBP mandate"}<span class="pmode">${esc(bankName)}</span></div>
             ${rows.map((r) => `<div class="prow" data-g="${r.g}"><span class="lock">${icon("lock")}</span><span class="k">${r.k}</span><span class="v">${r.v}</span><span class="tags">${r.tags.join("")}</span></div>`).join("")}
           </section>
           ${card ? `
@@ -149,18 +150,19 @@
           <div class="obody">${b.obp.map(callHtml).join("")}</div>
         </div></section>` : ""}
       </div>
-      <p class="heroline">The agent can pay ${esc(who)}. <b>It cannot add anyone else.</b></p>
-      <div class="proof bankproof"${obp ? " hidden" : ""}>${esc(`${bankName}: counterparty ${cps || "-"} + limits · agent view ${view} has no can_add_counterparty (a new payee fails with OBP-30022)`)}</div></div>
+      ${LeashApproval.gate()}
+      <p class="heroline">${approved ? `The agent can pay ${esc(who)}. <b>It cannot add anyone else.</b>` : "Built from your words and verified at Stripe. <b>No shop page can rewrite it.</b>"}</p>
+      <div class="proof bankproof"${obp ? " hidden" : ""}>${esc(approved ? `${bankName}: counterparty ${cps || "-"} + limits · agent view ${view} has no can_add_counterparty (a new payee fails with OBP-30022)` : "On approval: OBP counterparty + payment limits + restricted _leash_agent view. The agent cannot add a payee.")}</div></div>
       <div class="actions">
         <button class="btn ghost" id="rBack">${kbd("←")}Back</button>
         <span class="grow"></span>
-        <button class="btn primary" id="rGo">Start shopping ${kbd("Enter")}</button>
-      </div>`;
-    el.querySelector("#rBack").addEventListener("click", () => Leash.go(3));
-    el.querySelector("#rGo").addEventListener("click", next);
+        ${LeashApproval.actions()}
+      </div>
+      <p class="err" id="aErr"></p>`;
+    LeashApproval.wire(el, { next, back: () => Leash.go(2) });
     if (obp) wireObp(el);
     const items = [...el.querySelectorAll(".prow")];
-    const tail = el.querySelectorAll(".obp, .heroline, .bankproof, .actions, .tokenp .proof");
+    const tail = el.querySelectorAll(".obp, .gate, .heroline, .bankproof, .actions, .tokenp .proof");
     if (!animate) { items.forEach((r) => r.classList.add("show", "shut")); tail.forEach((t) => t.classList.add("show")); return; }
     el.classList.add("anim");
     (async () => {
@@ -215,9 +217,10 @@
   }
 
   function next() {
-    Leash.unlock(5);
-    Leash.go(5);
+    if (!S.approved) { LeashApproval.press(); return; }
+    Leash.unlock(4);
+    Leash.go(4);
   }
 
-  Leash.screen("rules", { render, next, keys: () => [["Enter", "start shopping"], ["←", "back"]] });
+  Leash.screen("rules", { render, next, onKey: LeashApproval.onKey, keys: LeashApproval.keys });
 })();

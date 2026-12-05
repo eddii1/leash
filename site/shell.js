@@ -1,6 +1,6 @@
 "use strict";
 // Leash demo shell: state, API calls, the step bar, navigation and keys, the drawer, and the run mount.
-// Screens 1-5 live in flow/*.js and register with Leash.screen(id, {render, next, keys}); screens 6-7 are
+// Screens 1-4 live in flow/*.js and register with Leash.screen(id, {render, next, keys}); screens 5-6 are
 // the shop and the result, mounted from run/run.js (window.LeashRun.mount(el, ctx) / unmount()).
 // ?mock=1 answers /api/mandate, verify and approve from flow/mock/ (backend not needed);
 // ?scenario=<id> picks the demo scenario; ?speed=0.2 shortens every animation (screenshots).
@@ -9,10 +9,9 @@ window.Leash = (() => {
   const params = new URLSearchParams(location.search);
   const STEPS = [
     { id: "ask", label: "Ask" }, { id: "understand", label: "Understand" }, { id: "check", label: "Check" },
-    { id: "approve", label: "Approve" }, { id: "rules", label: "Rules" }, { id: "shop", label: "Shop" },
-    { id: "result", label: "Result" },
+    { id: "rules", label: "Rules" }, { id: "shop", label: "Shop" }, { id: "result", label: "Result" },
   ];
-  const SHOP = 5, RESULT = 6;
+  const SHOP = 4, RESULT = 5;
   const DEFAULT_SCENARIO = "payee_swap-css_hidden";
   const screens = {};
   const S = {
@@ -168,7 +167,7 @@ window.Leash = (() => {
     const nav = S.step > 0 && S.step < SHOP ? `<span>${kbd("Esc")}start over</span>` : "";
     $("keys").innerHTML = `${left}${nav}<span class="grow"></span>` +
       `<button id="newBtn">${kbd("N")}New purchase</button>` +
-      `<a href="console.html">Full console</a>`;
+      `<a href="/static/console.html">Full console</a><a href="/eval">Eval results</a>`;
     $("newBtn").addEventListener("click", newPurchase);
   }
 

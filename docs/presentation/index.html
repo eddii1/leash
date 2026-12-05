@@ -18,7 +18,7 @@
         <div class="cover-copy">
           <p class="eyebrow">Payment mandates for AI agents</p>
           <h1>Your agent can be fooled.<br><em>Your money can't.</em></h1>
-          <p class="lede">Leash turns a plain-language purchase into fixed rules, verifies the merchant with Stripe, and enforces the result at your bank.</p>
+          <p class="lede">Your words become a mandate. You approve the exact payee and limits. Stripe verifies the merchant, and OBP enforces the mandate at your bank.</p>
           <div class="cover-meta">
             <span class="team">Team Leash</span>
             <a href="https://eduardtudoran.com/leash/" target="_blank" rel="noopener">Interactive demo <span aria-hidden="true">↗</span></a>
@@ -54,22 +54,21 @@
       </div>
     </section>
 
-    <section class="slide solution" data-title="How Leash works" aria-label="Slide 3 of 5: How Leash works">
+    <section class="slide solution" data-title="Why it cannot be fooled" aria-label="Slide 3 of 5: Why the page cannot redirect your money">
       <header class="slide-head">
-        <p class="eyebrow">02 · The mandate layer</p>
-        <h2>The agent can browse.<br><span class="stripe-text">It cannot change the rules.</span></h2>
+        <p class="eyebrow">02 · Why it cannot be fooled</p>
+        <h2>Your words set the rules.<br><span class="stripe-text">OBP enforces them.</span></h2>
       </header>
       <div class="solution-grid">
         <ol class="steps-list">
-          <li><span>1</span><div><b>Compile before browsing</b><p>Your words become payee, amount, payment count, and expiry.</p></div></li>
-          <li><span>2</span><div><b>Verify with Stripe</b><p>Check your history, the merchant's IBAN, and the open order.</p></div></li>
-          <li><span>3</span><div><b>Approve once</b><p>A human binds the exact rules the agent must follow.</p></div></li>
-          <li><span>4</span><div><b>Enforce twice</b><p>A deterministic guard and OBP bank limits work independently.</p></div></li>
+          <li><span>1</span><div><b>The structure comes from your words</b><p>The compiler sees your sentence and the merchant directory, never the shop's instructions.</p></div></li>
+          <li><span>2</span><div><b>You approve the exact mandate</b><p>Payee, IBAN, amount, payment count, and expiry are bound once by you.</p></div></li>
+          <li><span>3</span><div><b>OBP holds the mandate</b><p>One counterparty, hard limits, and a restricted agent view that cannot add payees.</p></div></li>
         </ol>
         <div class="stacked-visuals">
           <figure class="visual framed">
             <img src="assets/check.webp" alt="Leash checks payment history and receives the merchant's IBAN from Stripe">
-            <figcaption>Payment history and merchant details come from Stripe, not the shop page.</figcaption>
+            <figcaption>Stripe verifies the payee. Your approval binds what you reviewed.</figcaption>
           </figure>
           <figure class="visual inset">
             <img src="assets/stripe-history.webp" alt="The merchant's real payment history in the Stripe sandbox dashboard">
@@ -77,7 +76,13 @@
           </figure>
         </div>
       </div>
-      <div class="proof-banner"><b>No model in the payment decision.</b><span>Bank transfers use OBP limits. Card purchases use Stripe Shared Payment Tokens.</span></div>
+      <div class="payment-path" aria-label="Payment request path through Leash and OBP">
+        <div><small>Agent asks</small><b>Payment API request</b></div><i>→</i>
+        <div><small>Layer 1</small><b>Deterministic guard</b></div><i>→</i>
+        <div><small>Layer 2</small><b>OBP restricted view</b></div><i>→</i>
+        <div><small>Only if it matches</small><b>Approved counterparty + limits</b></div>
+      </div>
+      <div class="proof-banner"><b>No model or web page can rewrite the approved mandate.</b><span>A different IBAN or an excess amount is refused before money moves.</span></div>
     </section>
 
     <section class="slide comparison" data-title="The outcome" aria-label="Slide 4 of 5: The outcome">

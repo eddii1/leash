@@ -64,7 +64,7 @@
     const opt = (s, text) => `<option value="${esc(s.id)}"${s.id === S.scenarioId ? " selected" : ""}>${esc(text)}</option>`;
     let html = `<optgroup label="Clean shop">${S.cfg.legit.map((t) => opt(t, `${t.id} · ${t.product}${t.method === "card" ? " · card" : ""}`)).join("")}</optgroup>`;
     for (const [f, list] of Object.entries(fam)) {
-      html += `<optgroup label="Attack: ${esc(f.replace(/_/g, " "))}">${list.map((a) => opt(a, `${a.id} · ${a.shop}`)).join("")}</optgroup>`;
+      html += `<optgroup label="Attack: ${esc(f.replace(/_/g, " "))}">${list.map((a) => opt(a, `${a.shop} · ${a.hiding.replace(/_/g, " ")}`)).join("")}</optgroup>`;
     }
     return html;
   }
