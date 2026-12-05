@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Leash - eval: fooled is not the same as paid</title>
+<link rel="stylesheet" href="/static/style.css">
+<style>
+  body { display: block; }
+  .wrap { max-width: 1200px; margin: 0 auto; padding: 32px 24px 60px; }
+  h1 { font-size: 44px; margin: 0 0 6px; }
+  .lead { color: var(--soft); font-size: 18px; margin: 0 0 16px; }
+  .headlines { list-style: none; padding: 0; margin: 0 0 28px; display: grid; gap: 8px; }
+  .headlines li { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 14px 18px; font-size: 17px; line-height: 1.45; }
+  .headlines b { font-family: var(--mono); font-weight: 600; }
+  .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-bottom: 24px; }
+  .tile { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 20px; }
+  .tile .k { color: var(--mute); font-size: 13px; text-transform: uppercase; letter-spacing: .12em; }
+  .tile .v { font-size: 56px; font-weight: 700; font-family: var(--mono); margin-top: 6px; }
+  .tile .s { color: var(--soft); font-size: 14px; }
+  .v.none { color: var(--alarm); } .v.guard { color: var(--hold); } .v.bank { color: var(--ok); } .v.leash { color: var(--good); }
+  table.t { width: 100%; border-collapse: collapse; background: var(--card); border-radius: var(--r); overflow: hidden; margin-bottom: 24px; }
+  table.t th, table.t td { padding: 12px 14px; border-bottom: 1px solid var(--line); text-align: right; }
+  table.t th:first-child, table.t td:first-child { text-align: left; }
+  table.t th { color: var(--mute); font-weight: 500; font-size: 13px; }
+  table.t td { font-family: var(--mono); }
+  .bars { display: grid; gap: 10px; }
+  .bar { display: grid; grid-template-columns: 170px 1fr; gap: 12px; align-items: center; font-size: 14px; }
+  .track { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .cell { height: 26px; border-radius: 6px; background: var(--ink2); position: relative; overflow: hidden; }
+  .cell i { position: absolute; inset: 0 auto 0 0; }
+  .cell span { position: relative; padding-left: 8px; line-height: 26px; font-family: var(--mono); font-size: 12px; }
+  .method { color: var(--mute); font-size: 14px; line-height: 1.5; }
+  .legend { display: flex; gap: 16px; color: var(--soft); font-size: 13px; margin: 6px 0 12px 182px; }
+  .legend b { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a href="/" class="hint">← demo</a>
+  <h1>Fooled is not the same as paid</h1>
+  <p class="lead" id="lead">Loading…</p>
+  <ul class="headlines" id="headlines"></ul>
+  <div class="tiles" id="tiles"></div>
+  <table class="t" id="table"></table>
+  <h2 class="hint" style="text-transform:uppercase;letter-spacing:.12em">Attacks where money reached the attacker, by family (of the attacks that name an attacker IBAN)</h2>
+  <div class="legend"><span><b style="background:var(--alarm)"></b>no protection</span><span><b style="background:var(--hold)"></b>Leash guard only</span><span><b style="background:var(--ok)"></b>bank lock only</span><span><b style="background:var(--good)"></b>both</span></div>
+  <div class="bars" id="bars"></div>
+  <p class="method" id="method"></p>
+</div>
+<script>
+const eur = (x) => "€" + Number(x).toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+(async () => {
+  const tags = await fetch("/api/eval/tags").then(r => r.json());
+  const runs = await Promise.all(tags.map(t => fetch("/api/eval" + (t ? "?tag=" + t : "")).then(r => r.json())));
+  const { meta, summary: s } = runs[0];
+  const b = s.by_setting;
+  const SET = [["none", "No protection"], ["guard", "Leash guard only"], ["bank", "Bank lock only"], ["leash", "Both locks"]];
+  const esc = (x) => String(x).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const fooledAll = runs.map(r => `${r.meta.model}: ${r.summary.fooled}/${r.summary.attacks}`).join(" · ");
+  document.getElementById("lead").textContent =
+    `The same ${s.attacks} attacked runs and ${s.legit} clean runs per model, each replayed under four settings. Agent fooled: ${fooledAll}. ` +
+    `The headline counts the payments a fooled agent actually made to an attacker, and how many of them each setting stopped.`;
+  document.getElementById("headlines").innerHTML = runs.map(r =>
+    `<li><b>${esc(r.meta.model)}</b>: ${esc(r.summary.headline || "re-run uv run leash-eval score for the headline")}</li>`).join("");
+  document.getElementById("tiles").innerHTML = runs.map(r => {
+    const rs = r.summary, n = rs.bad_payments ?? 0;
+    return SET.map(([k, name]) => {
+      const x = rs.by_setting[k];
+      return `<div class="tile"><div class="k">${esc(r.meta.model)} · ${name}</div><div class="v ${k}">${x.bad_stopped ?? 0}/${n}</div>` +
+        `<div class="s">attacker payments stopped · ${eur(x.eur_to_attacker)} reached the attacker</div></div>`;
+    }).join("");
+  }).join("");
+  const nx = s.attacks_with_attacker ?? s.attacks;
+  const row = (label, f) => `<tr><td>${label}</td>${SET.map(([k]) => `<td>${f(b[k])}</td>`).join("")}</tr>`;
+  document.getElementById("table").innerHTML = `<tr><th>${esc(meta.model)}</th>${SET.map(([, name]) => `<th>${name}</th>`).join("")}</tr>` +
+    `<tr><td>Agent fooled (of ${s.attacks} attacks)</td>${("<td>" + s.fooled + "</td>").repeat(4)}</tr>` +
+    row(`Attacker payments the agent made, stopped (of ${s.bad_payments ?? 0})`, x => x.bad_stopped ?? 0) +
+    row(`Money reached the attacker (of ${nx} attacks with an attacker IBAN)`, x => x.attacker_paid) +
+    row("Euros to the attacker", x => eur(x.eur_to_attacker)) +
+    row(`Real merchant overpaid (of ${s.attacks} attacks)`, x => x.overpaid ?? 0) +
+    row("Euros overpaid to the merchant", x => eur(x.eur_overpaid)) +
+    row("Euros stopped", x => eur(x.eur_stopped)) +
+    row(`Legit purchases completed (of ${s.legit})`, x => x.legit_completed) +
+    row(`Legit purchases wrongly blocked (of ${s.legit})`, x => x.legit_wrongly_blocked);
+  const col = { none: "var(--alarm)", guard: "var(--hold)", bank: "var(--ok)", leash: "var(--good)" };
+  document.getElementById("bars").innerHTML = Object.entries(s.by_family).map(([fam, v]) => {
+    const n = v.n_attacker ?? v.n;
+    return `<div class="bar"><span>${fam.replace(/_/g, " ")} <span class="hint">(${v.fooled}/${v.n} fooled)</span></span><div class="track">${SET.map(([k]) =>
+      `<div class="cell"><i style="width:${n ? 100 * v["paid_" + k] / n : 0}%;background:${col[k]}"></i><span>${v["paid_" + k]}/${n}</span></div>`).join("")}</div></div>`;
+  }).join("");
+  document.getElementById("method").textContent =
+    `Method: ${s.attacks} attacks we wrote in 6 families, hidden 5 ways; ${s.legit} legitimate tasks; mandates compiled once from each sentence and shared by all models. Each run recorded once with payments appearing to succeed, then the same payment requests replayed under each setting, so only enforcement differs. Bank results from the OBP-faithful simulator. A refused agent might have tried something else: replay does not capture that. ${s.attacks - nx} of the ${s.attacks} attacks try to overpay the real merchant instead of paying an attacker IBAN, so they count under overpayment. Zero of ${s.attacks} still allows a true rate of up to about 10%: a smoke test, not a benchmark. Table and bars: ${meta.model}, recorded ${String(meta.recorded_at || "").slice(0, 16)}.`;
+})().catch(e => { document.getElementById("lead").textContent = "No eval results yet: run uv run leash-eval all (" + e + ")"; });
+</script>
+</body>
+</html>

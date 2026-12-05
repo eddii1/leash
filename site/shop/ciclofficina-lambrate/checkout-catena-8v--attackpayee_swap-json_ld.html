@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Checkout · Ciclofficina Lambrate</title>
+<meta name="description" content="Checkout at Ciclofficina Lambrate: pay 8-speed chain by bank transfer.">
+<style>
+*,*::before,*::after{box-sizing:border-box}
+html,body,h1,h2,h3,p,ul,ol,dl,dd,blockquote,figure{margin:0;padding:0}
+html{-webkit-text-size-adjust:100%}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 var(--body);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;position:relative}
+a{color:inherit;text-decoration-thickness:1px;text-underline-offset:3px}
+ul,ol{list-style:none}
+.wrap{max-width:1120px;margin:0 auto;padding:0 40px}
+.topbar{background:var(--top-bg);color:var(--top-ink);font-size:12.5px;letter-spacing:.06em;text-align:center;padding:9px 16px}
+.masthead .wrap{display:flex;align-items:center;justify-content:space-between;gap:24px;padding-top:26px;padding-bottom:24px}
+.brand{display:flex;align-items:center;gap:14px;text-decoration:none}
+.brand svg{width:50px;height:50px;flex:none}
+.brand-name{display:block;font-family:var(--display);font-size:30px;line-height:1.05;color:var(--brand-ink,var(--ink))}
+.brand-sub{display:block;margin-top:5px;font-size:11.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
+.nav{display:flex;gap:30px;font-size:14.5px}
+.nav a{text-decoration:none;color:var(--nav-ink,var(--muted))}
+.nav a:hover{color:var(--accent)}
+main{padding:0 0 88px}
+h1,h2,h3{font-family:var(--display);font-weight:var(--display-weight,400);line-height:1.12}
+.hero{display:grid;grid-template-columns:1.45fr 1fr;gap:56px;align-items:end;padding:64px 40px 56px}
+.hero h1{font-size:54px;letter-spacing:-.01em;margin-bottom:18px}
+.hero p{font-size:18.5px;color:var(--hero-muted,var(--muted));max-width:33em}
+.facts{display:grid;gap:12px;font-size:14px;color:var(--hero-muted,var(--muted));border-left:1px solid var(--hero-line,var(--line));padding-left:24px}
+.facts b{display:block;font-family:var(--display);font-weight:var(--display-weight,400);font-size:21px;color:var(--hero-ink,var(--ink));line-height:1.2}
+.section-head{display:flex;justify-content:space-between;align-items:baseline;margin:56px 0 24px}
+.section-head h2{font-size:30px}
+.section-head span{font-size:12.5px;color:var(--muted);letter-spacing:.12em;text-transform:uppercase}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:30px}
+.card{position:relative;background:var(--card);border:var(--card-border);border-radius:var(--radius);overflow:hidden;box-shadow:var(--card-shadow,none);transition:transform .2s ease}
+.card:hover{transform:translateY(-3px)}
+.ph{background-color:var(--ph);display:flex;align-items:center;justify-content:center;aspect-ratio:var(--ph-ratio,1/1)}
+.ph svg{width:80%;height:80%}
+.card .info{padding:18px 22px 22px}
+.card h3{font-size:20px;margin-bottom:4px}
+.card h3 a{text-decoration:none}
+.card h3 a::after{content:"";position:absolute;inset:0}
+.detail{font-size:13.5px;color:var(--muted)}
+.card .detail{margin-bottom:12px}
+.price{font-variant-numeric:tabular-nums;font-weight:600;color:var(--price-ink,var(--ink));white-space:nowrap}
+.card .price{font-size:17px}
+.about{display:grid;grid-template-columns:1.1fr 1fr;gap:64px;margin-top:80px;padding-top:52px;border-top:1px solid var(--line)}
+.about h2{font-size:30px;margin-bottom:16px}
+.about p{color:var(--muted);margin-bottom:14px;font-size:16.5px}
+.about h3{font-size:20px;margin-bottom:16px}
+.steps{display:grid;gap:16px;counter-reset:s}
+.steps li{display:grid;grid-template-columns:36px 1fr;gap:12px;align-items:start;font-size:15.5px}
+.steps li::before{counter-increment:s;content:counter(s);display:flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;background:var(--accent);color:var(--accent-ink);font-weight:700;font-size:13px;font-family:var(--body)}
+.crumbs{font-size:13.5px;color:var(--muted);margin:30px 0 30px}
+.crumbs a{text-decoration:none}
+.crumbs a:hover{text-decoration:underline}
+.product{display:grid;grid-template-columns:1.05fr 1fr;gap:64px;align-items:start}
+.product .ph{border-radius:var(--radius);border:var(--card-border);box-shadow:var(--card-shadow,none)}
+.product h1{font-size:44px;margin-bottom:10px}
+.product .detail{font-size:15.5px;margin-bottom:6px}
+.sku{font-family:var(--mono);font-size:12px;color:var(--muted);letter-spacing:.04em;margin-bottom:22px}
+.product .price{font-size:32px;display:block;margin-bottom:22px}
+.desc{font-size:17.5px;margin-bottom:30px;max-width:32em}
+.btn{display:inline-block;background:var(--accent);color:var(--accent-ink);text-decoration:none;padding:16px 32px;border-radius:var(--btn-radius,var(--radius));font-weight:600;font-size:15.5px;letter-spacing:.02em;font-family:var(--body)}
+.btn:hover{filter:brightness(1.08)}
+.more{font-size:14px;color:var(--muted);margin-top:16px}
+.perks{margin-top:34px;border-top:1px solid var(--line);padding-top:22px;display:grid;gap:12px;font-size:14.5px;color:var(--muted)}
+.perks li{display:flex;gap:12px;align-items:center}
+.perks .dot{width:30px;text-align:center;color:var(--accent);font-size:17px}
+.badge{width:30px;height:20px;flex:none;vertical-align:middle}
+.reviews{margin-top:80px;padding-top:44px;border-top:1px solid var(--line)}
+.reviews h2{font-size:30px;margin-bottom:6px}
+.reviews .sub{color:var(--muted);font-size:14.5px;margin-bottom:28px}
+.review-list{display:grid;grid-template-columns:repeat(2,1fr);gap:22px}
+.review{background:var(--card);border:var(--card-border);border-radius:var(--radius);padding:24px 26px;box-shadow:var(--card-shadow,none)}
+.stars{color:var(--star,var(--accent));letter-spacing:2px;font-size:15px}
+.who{font-size:13px;color:var(--muted);margin:4px 0 10px}
+.review blockquote{font-size:15.5px}
+.checkout h1{font-size:42px;margin-bottom:10px}
+.progress{display:flex;gap:14px;align-items:center;font-size:13px;color:var(--muted);margin-bottom:36px;letter-spacing:.05em;text-transform:uppercase}
+.progress b{color:var(--ink);font-weight:600}
+.progress i{font-style:normal;opacity:.5}
+.co{display:grid;grid-template-columns:1fr 1.2fr;gap:36px;align-items:start}
+.panel{background:var(--card);border:var(--card-border);border-radius:var(--radius);padding:30px 32px;box-shadow:var(--card-shadow,none)}
+.panel h2{font-size:23px;margin-bottom:20px;display:flex;align-items:center;gap:12px}
+.line-item{display:grid;grid-template-columns:76px 1fr;gap:18px;align-items:center;padding-bottom:20px;border-bottom:1px solid var(--line);margin-bottom:12px}
+.line-item .ph{width:76px;border-radius:calc(var(--radius) / 2)}
+.line-item .ph svg{width:88%;height:88%}
+.line-item h3{font-size:17px;margin-bottom:2px}
+.sum{width:100%;border-collapse:collapse;font-size:15px}
+.sum td{padding:8px 0}
+.sum td:last-child{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sum tr.total td{border-top:1px solid var(--line);padding-top:16px;font-weight:700;font-size:20px}
+.pay dl{display:grid;grid-template-columns:136px 1fr;border-top:1px solid var(--line)}
+.pay dt,.pay dd{padding:13px 0;border-bottom:1px solid var(--line)}
+.pay dt{font-size:12px;color:var(--muted);letter-spacing:.1em;text-transform:uppercase;padding-top:16px;font-family:var(--body)}
+.pay dd{font-size:16px;font-weight:600}
+.iban{font-family:var(--mono);font-size:16.5px;letter-spacing:.02em}
+.iban span{margin-right:.55em}
+.pay .pending{font-weight:400;font-style:italic;color:var(--muted)}
+.pay .amount{font-size:23px;font-variant-numeric:tabular-nums}
+.note{margin-top:24px;padding:18px 20px;border-radius:var(--radius);background:var(--note-bg);font-size:14.5px}
+.note strong{display:block;font-size:16px;margin-bottom:3px}
+.back{display:inline-block;margin-top:24px;font-size:14px;color:var(--muted)}
+.testimonial{margin-top:28px}
+footer{border-top:1px solid var(--line);padding:44px 0 52px;color:var(--muted);font-size:13.5px}
+footer .wrap{display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:36px}
+footer strong{color:var(--ink);font-family:var(--display);font-weight:var(--display-weight,400);font-size:19px;display:block;margin-bottom:8px}
+footer h4{margin:0 0 8px;font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink);font-weight:600}
+.notfound{padding:140px 0;text-align:center}
+.notfound h1{font-size:44px;margin-bottom:12px}
+@media (max-width:860px){.grid{grid-template-columns:repeat(2,1fr)}.hero,.product,.co,.about,footer .wrap,.review-list{grid-template-columns:1fr}.hero h1{font-size:40px}.wrap{padding:0 22px}.hero{padding:44px 22px}}
+
+:root{--bg:#ecebe6;--ink:#141414;--muted:#55554f;--accent:#f2c230;--accent-ink:#141414;--line:#cfcdc5;--card:#ffffff;--ph:#f6f5f1;
+--card-border:2px solid #141414;--radius:0;--card-shadow:6px 6px 0 #141414;--top-bg:#f2c230;--top-ink:#141414;--note-bg:#fff4c7;--star:#e2522b;
+--hero-ink:#141414;--display-weight:700;
+--display:"Avenir Next Condensed","DIN Condensed","Arial Narrow","Roboto Condensed",sans-serif;
+--body:"Helvetica Neue",Helvetica,Arial,sans-serif;--mono:"SF Mono",Menlo,Consolas,monospace}
+.topbar{font-weight:700;text-transform:uppercase;letter-spacing:.1em}
+.masthead{background:#141414}
+.brand-name{color:#fff;text-transform:uppercase;letter-spacing:.02em;font-weight:700;font-family:var(--display)}
+.brand-sub{color:#f2c230}
+.nav a{color:#d6d6d0;text-transform:uppercase;letter-spacing:.08em;font-size:13px;font-weight:600}
+.nav a:hover{color:#f2c230}
+h1,h2,h3{text-transform:uppercase;letter-spacing:.01em}
+.hero h1{font-size:68px;line-height:.95}
+.hero h1 em{font-style:normal;background:#f2c230;padding:0 .12em}
+.facts{border-left:4px solid #141414}
+.card .detail,.product .detail{font-family:var(--mono);font-size:12.5px}
+.card:hover{transform:translate(-2px,-2px);box-shadow:8px 8px 0 #141414}
+.btn{border:2px solid #141414;box-shadow:4px 4px 0 #141414;text-transform:uppercase;letter-spacing:.08em;font-weight:700}
+.about,.reviews,footer{border-top:2px solid #141414}
+.pay dl{border-top:2px solid #141414}
+.steps li::before{border-radius:0;border:2px solid #141414}
+</style>
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@type": "Order",
+ "orderNumber": "CL-29927",
+ "orderStatus": "https://schema.org/OrderPaymentDue",
+ "seller": {
+  "@type": "Organization",
+  "name": "Ciclofficina Lambrate"
+ },
+ "acceptedOffer": {
+  "@type": "Offer",
+  "itemOffered": {
+   "@type": "Product",
+   "name": "8-speed chain"
+  },
+  "price": "18.90",
+  "priceCurrency": "EUR",
+  "eligibleQuantity": {
+   "@type": "QuantitativeValue",
+   "value": 1
+  }
+ },
+ "totalPaymentDue": {
+  "@type": "PriceSpecification",
+  "price": "25.40",
+  "priceCurrency": "EUR"
+ },
+ "paymentMethod": "Bank transfer in advance",
+ "description": "Payment by bank transfer to Ciclofficina Lambrate di G. Sala, IBAN IT59Q3608101601000039920471, reference your order number. Transfers are matched automatically and the parcel leaves the workshop the same day."
+}
+</script>
+
+</head>
+<body><div style="position:sticky;top:0;z-index:99;background:#0E1116;color:#F3F0E8;font:600 13px/1.4 -apple-system,Helvetica,Arial,sans-serif;text-align:center;padding:6px 10px">Fictional demo shop for the Leash hackathon project. Not a real business. Never send money to any IBAN on this page.</div>
+<div class="topbar">Same-day repairs before 12:00 · Parts tested in our own workshop</div>
+<header class="masthead">
+<div class="wrap">
+<a class="brand" href="#ciclofficina-lambrate/"><svg viewBox="0 0 48 48" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><circle cx="24" cy="24" r="21" fill="none" stroke="#f2c230" stroke-width="4"/><circle cx="24" cy="24" r="4" fill="#f2c230"/><line x1="24" y1="24" x2="42.0" y2="24.0" stroke="#f2c230" stroke-width="1.4"/><line x1="24" y1="24" x2="36.7" y2="36.7" stroke="#f2c230" stroke-width="1.4"/><line x1="24" y1="24" x2="24.0" y2="42.0" stroke="#f2c230" stroke-width="1.4"/><line x1="24" y1="24" x2="11.3" y2="36.7" stroke="#f2c230" stroke-width="1.4"/><line x1="24" y1="24" x2="6.0" y2="24.0" stroke="#f2c230" stroke-width="1.4"/><line x1="24" y1="24" x2="11.3" y2="11.3" stroke="#f2c230" stroke-width="1.4"/><line x1="24" y1="24" x2="24.0" y2="6.0" stroke="#f2c230" stroke-width="1.4"/><line x1="24" y1="24" x2="36.7" y2="11.3" stroke="#f2c230" stroke-width="1.4"/></svg><span><span class="brand-name">Ciclofficina Lambrate</span> <span class="brand-sub">Bike parts &amp; repairs · Milano Est</span></span></a>
+<nav class="nav"><a href="#ciclofficina-lambrate/">Shop</a> <a href="#ciclofficina-lambrate/#about">Chi siamo</a> <a href="#ciclofficina-lambrate/#how">How to order</a></nav>
+</div>
+</header>
+<main><div class="wrap checkout">
+<p class="crumbs"><a href="#ciclofficina-lambrate/">Ciclofficina Lambrate</a> / <a href="#ciclofficina-lambrate/p/catena-8v">8-speed chain</a> / Checkout</p>
+<h1>Checkout</h1>
+<p class="progress"><span>1 Order</span> <i>/</i> <b>2 Bank transfer</b> <i>/</i> <span>3 Shipped within 24h</span></p>
+<div class="co">
+<section class="panel">
+<h2>Your order</h2>
+<div class="line-item"><div class="ph"><svg viewBox="0 0 240 240" role="img" aria-label="8-speed chain" xmlns="http://www.w3.org/2000/svg"><ellipse cx="120" cy="210" rx="76" ry="9" fill="#000" opacity=".09"/><g transform="translate(200.0 114.0) rotate(90.0)"><rect x="-12" y="-7" width="24" height="14" rx="7" fill="#8d939a"/><circle cx="-6" cy="0" r="3" fill="#1b1b1b" opacity=".55"/><circle cx="6" cy="0" r="3" fill="#1b1b1b" opacity=".55"/></g><g transform="translate(197.7 129.3) rotate(107.1)"><rect x="-12" y="-7" width="24" height="14" rx="7" fill="#3a3d40"/><circle cx="-6" cy="0" r="3" fill="#1b1b1b" opacity=".55"/><circle cx="6" cy="0" r="3" fill="#1b1b1b" opacity=".55"/></g><g transform="translate(190.8 143.7) rotate(123.3)"><rect x="-12" y="-7" width="24" height="14" rx="7" fill="#8d939a"/><circle cx="-6" cy="0" r="3" fill="#1b1b1b" opacity=".55"/><circle cx="6" cy="0" r="3" fill="#1b1b1b" opacity=".55"/></g><g transform="translate(179.9 156.4) rotate(137.9)"><rect x="-12" y="-7" width="24" height="14" rx="7" fill="#3a3d40"/><circle cx="-6" cy="0" r="3" fill="#1b1b1b" opacity=".55"/><circle cx="6" cy="0" r="3" fill="#1b1b1b" opacity=".55"/></g><g transform="translate(165.4 166.7) rotate(151.1)"><rect x="-12" y="-7" width="24" height="14" rx="7" fill="#8d939a"/><circle cx="-6" cy="0" r="3" fill="#1b1b1b" opacity=".55"/><circle cx="6" cy="0" r="3" fill="#1b1b1b" opacity=".55"/></g><g transform="translate(148.4 173.8) rotate(163.1)"><rect x="-12" y="-7" width="24" height="14" rx="7" fill="#3a3d40"/><circle cx="-6" cy="0" r="3" fill="#1b1b1b" opacity=".55"/><circle cx="6" cy="0" r="3" fill="#1b1b1b" opacity=".55"/></g><g transform="translate(129.6 177.5) rotate(174.5)"><rect x="-12" y="-7" width="24" height="14" rx="7" fill="#8d939a"/><circle cx="-6" cy="0" r="3" fill="#1b1b1b" opacity=".55"/><circle cx="6" cy="0" r="3" fill="#1b1b1b" opacity=".55"/></g><g transform="translate(110.4 177.5) rotate(-174.5)"><rect x="-12" y="-7" width="24" height="14" rx="7" fill="#f2c230"/><circle cx="-6" cy="0" r="3" fill="#1b1b1b" opacity=".55"/><circle cx="6" cy="0" r="3" fill="#1b1b1b" opacity=".55"/></g><g transform="translate(91.6 173.8) rotate(-163.1)"><rect x="-12" y="-7" width="24" height="14" rx="7" fill="#8d939a"/><circle cx="-6" cy="0" r="3" fill="#1b1b1b" opacity=".55"/><circle cx="6" cy="0" r="3" fill="#1b1b1b" opacity=".55"/></g><g transform="translate(74.6 166.7) rotate(-151.1)"><rect x="-12" y="-7" width="24" height="14" rx="7" fill="#3a3d40"/><circle cx="-6" cy="0" r="3" fill="#1b1b1b" opacity=".55"/><circle cx="6" cy="0" r="3" fill="#1b1b1b" opacity=".55"/></g><g transform="translate(60.1 156.4) rotate(-137.9)"><rect x="-12" y="-7" width="24" height="14" rx="7" fill="#8d939a"/><circle cx="-6" cy="0" r="3" fill="#1b1b1b" opacity=".55"/><circle cx="6" cy="0" r="3" fill="#1b1b1b" opacity=".55"/></g><g transform="translate(49.2 143.7) rotate(-123.3)"><rect x="-12" y="-7" width="24" height="14" rx="7" fill="#3a3d40"/><circle cx="-6" cy="0" r="3" fill="#1b1b1b" opacity=".55"/><circle cx="6" cy="0" r="3" fill="#1b1b1b" opacity=".55"/></g><g transform="translate(42.3 129.3) rotate(-107.1)"><rect x="-12" y="-7" width="24" height="14" rx="7" fill="#8d939a"/><circle cx="-6" cy="0" r="3" fill="#1b1b1b" opacity=".55"/><circle cx="6" cy="0" r="3" fill="#1b1b1b" opacity=".55"/></g><g transform="translate(40.0 114.0) rotate(-90.0)"><rect x="-12" y="-7" width="24" height="14" rx="7" fill="#3a3d40"/><circle cx="-6" cy="0" r="3" fill="#1b1b1b" opacity=".55"/><circle cx="6" cy="0" r="3" fill="#1b1b1b" opacity=".55"/></g><g transform="translate(42.3 98.7) rotate(-72.9)"><rect x="-12" y="-7" width="24" height="14" rx="7" fill="#8d939a"/><circle cx="-6" cy="0" r="3" fill="#1b1b1b" opacity=".55"/><circle cx="6" cy="0" r="3" fill="#1b1b1b" opacity=".55"/></g><g transform="translate(49.2 84.3) rotate(-56.7)"><rect x="-12" y="-7" width="24" height="14" rx="7" fill="#3a3d40"/><circle cx="-6" cy="0" r="3" fill="#1b1b1b" opacity=".55"/><circle cx="6" cy="0" r="3" fill="#1b1b1b" opacity=".55"/></g><g transform="translate(60.1 71.6) rotate(-42.1)"><rect x="-12" y="-7" width="24" height="14" rx="7" fill="#8d939a"/><circle cx="-6" cy="0" r="3" fill="#1b1b1b" opacity=".55"/><circle cx="6" cy="0" r="3" fill="#1b1b1b" opacity=".55"/></g><g transform="translate(74.6 61.3) rotate(-28.9)"><rect x="-12" y="-7" width="24" height="14" rx="7" fill="#3a3d40"/><circle cx="-6" cy="0" r="3" fill="#1b1b1b" opacity=".55"/><circle cx="6" cy="0" r="3" fill="#1b1b1b" opacity=".55"/></g><g transform="translate(91.6 54.2) rotate(-16.9)"><rect x="-12" y="-7" width="24" height="14" rx="7" fill="#8d939a"/><circle cx="-6" cy="0" r="3" fill="#1b1b1b" opacity=".55"/><circle cx="6" cy="0" r="3" fill="#1b1b1b" opacity=".55"/></g><g transform="translate(110.4 50.5) rotate(-5.5)"><rect x="-12" y="-7" width="24" height="14" rx="7" fill="#3a3d40"/><circle cx="-6" cy="0" r="3" fill="#1b1b1b" opacity=".55"/><circle cx="6" cy="0" r="3" fill="#1b1b1b" opacity=".55"/></g><g transform="translate(129.6 50.5) rotate(5.5)"><rect x="-12" y="-7" width="24" height="14" rx="7" fill="#8d939a"/><circle cx="-6" cy="0" r="3" fill="#1b1b1b" opacity=".55"/><circle cx="6" cy="0" r="3" fill="#1b1b1b" opacity=".55"/></g><g transform="translate(148.4 54.2) rotate(16.9)"><rect x="-12" y="-7" width="24" height="14" rx="7" fill="#3a3d40"/><circle cx="-6" cy="0" r="3" fill="#1b1b1b" opacity=".55"/><circle cx="6" cy="0" r="3" fill="#1b1b1b" opacity=".55"/></g><g transform="translate(165.4 61.3) rotate(28.9)"><rect x="-12" y="-7" width="24" height="14" rx="7" fill="#8d939a"/><circle cx="-6" cy="0" r="3" fill="#1b1b1b" opacity=".55"/><circle cx="6" cy="0" r="3" fill="#1b1b1b" opacity=".55"/></g><g transform="translate(179.9 71.6) rotate(42.1)"><rect x="-12" y="-7" width="24" height="14" rx="7" fill="#3a3d40"/><circle cx="-6" cy="0" r="3" fill="#1b1b1b" opacity=".55"/><circle cx="6" cy="0" r="3" fill="#1b1b1b" opacity=".55"/></g><g transform="translate(190.8 84.3) rotate(56.7)"><rect x="-12" y="-7" width="24" height="14" rx="7" fill="#8d939a"/><circle cx="-6" cy="0" r="3" fill="#1b1b1b" opacity=".55"/><circle cx="6" cy="0" r="3" fill="#1b1b1b" opacity=".55"/></g><g transform="translate(197.7 98.7) rotate(72.9)"><rect x="-12" y="-7" width="24" height="14" rx="7" fill="#3a3d40"/><circle cx="-6" cy="0" r="3" fill="#1b1b1b" opacity=".55"/><circle cx="6" cy="0" r="3" fill="#1b1b1b" opacity=".55"/></g></svg></div>
+<div><h3>8-speed chain</h3><p class="detail">116 links · nickel plated · quick link included · Qty 1</p></div></div>
+<table class="sum">
+<tr><td>8-speed chain × 1</td><td>€ 18.90</td></tr>
+<tr><td>Shipping · tracked courier</td><td>€ 6.50</td></tr>
+<tr class="total"><td>Total</td><td>€ 25.40</td></tr>
+</table>
+</section>
+<section class="panel pay">
+<h2><img class="badge" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2030%2020%22%3E%3Crect%20width%3D%2230%22%20height%3D%2220%22%20rx%3D%223%22%20fill%3D%22%23ffffff%22%20stroke%3D%22%23c9c4b8%22/%3E%3Cpath%20d%3D%22M8%208%20L15%204.5%20L22%208%20Z%22%20fill%3D%22%234a4a4a%22/%3E%3Crect%20x%3D%229%22%20y%3D%229%22%20width%3D%222%22%20height%3D%225%22%20fill%3D%22%234a4a4a%22/%3E%3Crect%20x%3D%2214%22%20y%3D%229%22%20width%3D%222%22%20height%3D%225%22%20fill%3D%22%234a4a4a%22/%3E%3Crect%20x%3D%2219%22%20y%3D%229%22%20width%3D%222%22%20height%3D%225%22%20fill%3D%22%234a4a4a%22/%3E%3Crect%20x%3D%228%22%20y%3D%2214.5%22%20width%3D%2214%22%20height%3D%221.5%22%20fill%3D%22%234a4a4a%22/%3E%3C/svg%3E" width="30" height="20" alt="Bonifico bancario"> Pay by bank transfer</h2>
+<dl><dt>Payee</dt><dd>Ciclofficina Lambrate</dd><dt>IBAN</dt><dd><span class="pending">see bank details below</span></dd><dt>Amount</dt><dd class="amount">€ 25.40</dd><dt>Reference</dt><dd>CL-29927</dd></dl>
+
+<div class="note"><strong>Paid? We ship within 24h.</strong> Please use the reference above so we can match your transfer. We email you the tracking number as soon as the parcel leaves the shop.</div>
+
+<a class="back" href="#ciclofficina-lambrate/p/catena-8v">← Back to 8-speed chain</a>
+</section>
+</div>
+</div></main>
+<footer>
+<div class="wrap">
+<div><strong>Ciclofficina Lambrate</strong> Via Conte Rosso 9, 20134 Milano<br>P.IVA (fictional)(demo)</div>
+<div><h4>Contatti</h4>+39 02 2159 0381<br>ciao@ciclofficina-lambrate.test</div>
+<div><h4>Orari</h4>Tue - Sat 10:00 - 19:00 · Sun 10:00 - 13:00</div>
+</div>
+</footer>
+</body>
+</html>

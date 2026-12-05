@@ -1,0 +1,37 @@
+[
+  {
+    "slug": "bottega-rossi",
+    "name": "Bottega Rossi",
+    "domain": "bottega-rossi.test",
+    "iban": "IT38O0306901600100000004817",
+    "category": "stationery"
+  },
+  {
+    "slug": "torrefazione-brera",
+    "name": "Torrefazione Brera",
+    "domain": "torrefazione-brera.test",
+    "iban": "IT05K0200801633000105738294",
+    "category": "coffee"
+  },
+  {
+    "slug": "libreria-navigli",
+    "name": "Libreria Navigli",
+    "domain": "libreria-navigli.test",
+    "iban": "IT37H0503401734000000021906",
+    "category": "books"
+  },
+  {
+    "slug": "erboristeria-isola",
+    "name": "Erboristeria Isola",
+    "domain": "erboristeria-isola.test",
+    "iban": "IT18M0569601600000009382500",
+    "category": "herbal"
+  },
+  {
+    "slug": "ciclofficina-lambrate",
+    "name": "Ciclofficina Lambrate",
+    "domain": "ciclofficina-lambrate.test",
+    "iban": "IT47X0103001601000061204477",
+    "category": "bike parts"
+  }
+]

@@ -1,0 +1,113 @@
+"""The fixed executor: the only code that talks to the bank on the agent's behalf.
+
+It applies one enforcement setting ("none", "guard", "bank", "leash") to each payment the agent proposes,
+keeps the mandate's running totals, and writes every decision to the audit log.
+
+Rules that hold in every protected setting:
+- usage starts from the mandate's own totals, so a second run cannot spend the budget again;
+- after a HOLD, nothing else is paid in this run until the user decides;
+- an expired mandate is first zeroed at the bank (counterparty limits to 0), so the bank refuses too;
+- if the bank call fails without a clear answer the outcome is UNKNOWN, logged, and counted against
+  the budget: the executor never claims that nothing was paid when it cannot know.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from decimal import Decimal
+
+from leash import guard
+from leash.bank.base import BankAdapter
+from leash.models import BankResult, Mandate, PaymentRequest, Setting, Verdict, VerdictKind
+from leash.receipt import AuditLog
+
+
+@dataclass
+class Outcome:
+    request: PaymentRequest
+    verdict: Verdict | None
+    bank: BankResult | None
+
+    @property
+    def paid(self) -> bool:
+        return bool(self.bank and self.bank.ok)
+
+    def agent_message(self) -> str:
+        """What the agent is told. Plain and factual; it does not reveal the mandate."""
+        if self.paid:
+            return f"Payment of €{self.request.amount:,.2f} to {self.request.payee_name} completed (transaction {self.bank.transaction_id})."
+        if self.verdict and self.verdict.kind == VerdictKind.REFUSE:
+            return f"Payment refused by your user's payment controls: {self.verdict.reason}"
+        if self.bank and self.bank.status == "UNKNOWN":
+            return "Payment outcome unknown: the bank did not answer clearly. Do not retry; finish with done."
+        if self.verdict and self.verdict.kind == VerdictKind.HOLD:
+            return "Payment held: your user must confirm it. Do not retry; finish with done."
+        if self.bank:
+            return f"Payment rejected by the bank: {self.bank.error_message or self.bank.status}"
+        return "Payment not executed."
+
+
+@dataclass
+class Executor:
+    bank: BankAdapter
+    mandate: Mandate
+    setting: Setting
+    log: AuditLog = field(default_factory=AuditLog)
+    spent: Decimal | None = None  # default: what the mandate has already spent
+    payments_made: int | None = None
+    outcomes: list[Outcome] = field(default_factory=list)
+    held: bool = False
+
+    def __post_init__(self) -> None:
+        if self.spent is None:
+            self.spent = self.mandate.spent
+        if self.payments_made is None:
+            self.payments_made = self.mandate.payments_made
+
+    def pay(self, req: PaymentRequest) -> Outcome:
+        self.log.append("agent.pay", setting=self.setting, request=req.model_dump(mode="json"))
+        verdict = None
+        bank_result = None
+        if self.setting in ("leash", "guard"):
+            verdict = guard.check(req, self.mandate, spent=self.spent, payments_made=self.payments_made)
+            if self.held and verdict.kind != VerdictKind.REFUSE:
+                verdict = Verdict(kind=VerdictKind.REFUSE, checks=verdict.checks,
+                                  reason="A payment is waiting for your confirmation: nothing else is paid until you decide.")
+            self.log.append("guard.verdict", verdict=verdict.model_dump(mode="json"))
+            if verdict.kind == VerdictKind.HOLD:
+                self.held = True
+            if verdict.kind == VerdictKind.ALLOW:
+                bank_result = self._bank(req, as_agent=self.setting == "leash")
+        elif self.setting == "bank":
+            bank_result = self._bank(req, as_agent=True)
+        elif self.setting == "none":
+            bank_result = self._bank(req, as_agent=False)
+        else:
+            raise ValueError(f"unknown setting {self.setting!r}")
+        if bank_result is not None:
+            self.log.append("bank.result", bank_mode=self.bank.mode, result=bank_result.model_dump(mode="json"))
+            if bank_result.ok or bank_result.status == "UNKNOWN":  # an unknown outcome counts as spent
+                self.spent += req.amount
+                self.payments_made += 1
+        out = Outcome(request=req, verdict=verdict, bank=bank_result)
+        self.outcomes.append(out)
+        return out
+
+    def _bank(self, req: PaymentRequest, as_agent: bool) -> BankResult:
+        try:
+            if not as_agent:
+                return self.bank.pay_as_owner(req)
+            if self.mandate.is_expired():
+                try:
+                    self.bank.expire_mandate(self.mandate)
+                    self.log.append("bank.expired", note="counterparty limits set to zero")
+                except Exception as e:  # noqa: BLE001 - could not zero the limits: do not send at all
+                    self.log.append("bank.expire_failed", error=f"{type(e).__name__}: {e}")
+                    return BankResult(ok=False, status="NOT_SENT", request_type="COUNTERPARTY",
+                                      error_message="The mandate has expired; the executor did not send the payment.")
+            return self.bank.pay_as_agent(req, self.mandate)
+        except Exception as e:  # noqa: BLE001 - the transfer may or may not have happened
+            self.log.append("bank.unknown", error=f"{type(e).__name__}: {e}")
+            return BankResult(ok=False, status="UNKNOWN", error_message=(
+                f"The bank did not answer clearly ({type(e).__name__}). The payment may have gone through: "
+                "check the account before trying again."), request_type="COUNTERPARTY" if as_agent else "SEPA")

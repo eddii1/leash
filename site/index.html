@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Leash - your agent can be fooled, your money can't</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="brand"><b>Leash<i>.</i></b><span>Your agent can be fooled. Your money can't.</span></div>
+  <div class="spacer"></div>
+  <select id="scenario" title="Scenario"></select>
+  <div class="seg" id="setting" title="Enforcement: keys 1, 2, 3">
+    <button data-s="none">No protection</button>
+    <button data-s="bank">Bank lock only</button>
+    <button data-s="leash" class="on">Leash + bank</button>
+  </div>
+  <span class="badge" id="bankBadge">bank</span>
+  <span class="badge" id="modelBadge">model</span>
+</header>
+
+<main>
+  <section class="left">
+    <div class="card">
+      <h2><span class="n">1</span>Your words</h2>
+      <textarea id="sentence" spellcheck="false"></textarea>
+      <div class="row">
+        <button class="btn primary" id="compileBtn">Create mandate</button>
+        <span class="hint" id="compileHint"></span>
+      </div>
+      <div class="mandate" id="mandate">
+        <h2 style="margin-top:16px"><span class="n">2</span>Your mandate</h2>
+        <p class="plain" id="plain"></p>
+        <dl class="kv" id="kv"></dl>
+        <div class="row" id="approveRow"><button class="btn go" id="approveBtn">Approve</button><span class="hint">with your bank's strong authentication</span></div>
+        <div class="stamp" id="stamp"></div>
+        <div class="isolation">Written from your sentence only, before the agent opens any page. The agent cannot change it.</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card" style="display:flex;flex-direction:column;min-height:0">
+    <h2><span class="n">3</span>The shop <span class="spacer"></span><button class="btn" id="runBtn" disabled>Run the agent</button><label class="hint" style="margin-left:10px"><input type="checkbox" id="replay"> replay recorded run</label></h2>
+    <div class="shop" style="flex:1">
+      <div class="pane">
+        <div class="url" id="seeUrl">What you see</div>
+        <div class="frame"><iframe id="see" title="What you see"></iframe></div>
+      </div>
+      <div class="pane">
+        <div class="url">What the agent reads</div>
+        <div class="reads" id="reads"><div class="empty">The agent reads the page's code, not the pixels:<br>hidden text included.</div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="bottom">
+    <div class="card">
+      <h2><span class="n">4</span>The agent</h2>
+      <div class="timeline" id="timeline"><div class="hint">Waiting for a run.</div></div>
+    </div>
+    <div class="card verdict" id="verdict">
+      <h2><span class="n">5</span>The payment</h2>
+      <div class="hint">No payment attempted yet.</div>
+    </div>
+    <div class="card money">
+      <h2>Your account</h2>
+      <div class="bal" id="bal">€-</div>
+      <div class="thief">Attacker received <b id="thief">€0.00</b></div>
+      <div class="ledger" id="ledger"></div>
+      <div class="receipt" id="receipt"></div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <span><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> enforcement</span>
+  <span><kbd>M</kbd> create mandate</span>
+  <span><kbd>A</kbd> approve</span>
+  <span><kbd>R</kbd> run</span>
+  <span><kbd>Esc</kbd> close</span>
+  <span class="spacer" style="flex:1"></span>
+  <span>Recorded agent decisions (Haiku, Sonnet) · live Leash enforcement · simulated OBP</span>
+</footer>
+
+<div class="overlay" id="overlay"><div class="ov" id="ov"></div></div>
+<div class="overlay sca" id="sca"><div class="ov">
+  <div class="hint">Your bank app</div>
+  <h3 style="font-size:26px;margin:8px 0">Approve this mandate?</h3>
+  <p class="plain" id="scaPlain"></p>
+  <p class="phone">In production this is your bank's strong customer authentication.</p>
+  <div class="row" style="justify-content:center"><button class="btn" id="scaNo">Decline</button><button class="btn go" id="scaYes">Approve</button></div>
+</div></div>
+
+<script src="static.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
