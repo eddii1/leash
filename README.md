@@ -10,7 +10,7 @@ Built for *Hack the Transaction* (Stripe Community Milan, 5 December 2026).
 
 **Interactive demo:** [eduardtudoran.com/leash](https://eduardtudoran.com/leash/). Recorded agent decisions with simulated bank and Stripe enforcement, no API keys required.
 
-**Presentation:** [eduardtudoran.com/leash/slides](https://eduardtudoran.com/leash/slides/). A five-slide, image-led deck with keyboard navigation and print-to-PDF support.
+**Presentation:** [eduardtudoran.com/leash/slides](https://eduardtudoran.com/leash/slides/). A nine-slide deck with keyboard navigation and print-to-PDF support.
 
 ---
 
@@ -203,7 +203,7 @@ uvx ruff check src tests scripts
 | `docs/production.md` | Production design on Stripe Connect. |
 | `docs/investigator.md` | The investigator: tools, finding format, SSE events, recordings, evaluation. |
 | `docs/pitch.md` | Pitch, demo cues, likely jury questions. |
-| `docs/presentation/` | Five-slide hosted HTML presentation, assets, keyboard controls and print stylesheet. |
+| `docs/presentation/` | Nine-slide hosted HTML presentation, assets, keyboard controls and print stylesheet. |
 | `docs/demo-ux.md` | Screen-by-screen design brief and demo script. |
 | `docs/theme.md` | Visual theme tokens and components. |
 
