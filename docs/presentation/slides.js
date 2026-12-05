@@ -79,5 +79,7 @@
     touchStart = null;
   }, { passive: true });
 
+  // ?clean hides the navigation, for slide thumbnails.
+  if (new URLSearchParams(location.search).has("clean")) document.body.classList.add("clean");
   show(fromHash(), false);
 })();

@@ -3,13 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Leash: payment mandates for AI agents. Nine-slide presentation for Hack the Transaction, Stripe Community Milan.">
+  <meta name="description" content="Leash: payment mandates for AI agents. Ten-slide presentation for Hack the Transaction, Stripe Community Milan.">
   <title>Leash - Your agent can be fooled. Your money can't.</title>
   <link rel="stylesheet" href="slides.css">
 </head>
 <body>
   <main id="deck" aria-label="Leash presentation">
-    <section class="slide cover vcenter" data-title="Leash" aria-label="Slide 1 of 9: Leash">
+    <section class="slide cover vcenter" data-title="Leash" aria-label="Slide 1 of 10: Leash">
       <header class="topline">
         <div class="wordmark">Leash<span>.</span></div>
         <div class="event">Hack the Transaction · Stripe Community Milan · 5 Dec 2026</div>
@@ -25,9 +25,29 @@
       </div>
     </section>
 
-    <section class="slide problem" data-title="The problem" aria-label="Slide 2 of 9: The problem">
+    <section class="slide now vcenter" data-title="Agents now buy" aria-label="Slide 2 of 10: Agents now buy">
       <header class="slide-head">
-        <p class="eyebrow">01 · The problem</p>
+        <p class="eyebrow">01 · Where we are</p>
+        <h2>AI agents started buying.<br><em>On their own.</em></h2>
+      </header>
+      <div class="now-grid">
+        <div class="now-stat">
+          <b>$1 trillion</b>
+          <p>of US retail revenue AI agents could orchestrate by 2030, at the high end.</p>
+          <span>McKinsey, Oct 2025</span>
+        </div>
+        <ul class="now-list">
+          <li><b>Stripe + OpenAI</b><p>Instant Checkout in ChatGPT and the Agentic Commerce Protocol. Buy without leaving the chat.</p><span>Sep 2025</span></li>
+          <li><b>Visa and Mastercard</b><p>Intelligent Commerce and Agent Pay: card rails built for agents.</p><span>2025</span></li>
+          <li><b>Google AP2</b><p>Agent Payments Protocol, backed by Mastercard, PayPal, American Express and others.</p><span>2025</span></li>
+        </ul>
+      </div>
+      <div class="now-line"><b>The payment rails are ready.</b> The question is what the agent decides to pay.</div>
+    </section>
+
+    <section class="slide problem" data-title="The problem" aria-label="Slide 3 of 10: The problem">
+      <header class="slide-head">
+        <p class="eyebrow">02 · The problem</p>
         <h2>AI agents obey what they read.<br><span class="danger">Someone else pays for it.</span></h2>
       </header>
       <div class="fact-row">
@@ -47,9 +67,9 @@
       <p class="source">OWASP Top 10 for LLM Applications 2025 (LLM01). EBA-ECB Report on Payment Fraud, Dec 2025. Our 30 attacks per model, a smoke test, not a benchmark.</p>
     </section>
 
-    <section class="slide example vcenter" data-title="Where agents fail" aria-label="Slide 3 of 9: Where agents fail">
+    <section class="slide example vcenter" data-title="Where agents fail" aria-label="Slide 4 of 10: Where agents fail">
       <header class="slide-head">
-        <p class="eyebrow">02 · Example: where agents fail</p>
+        <p class="eyebrow">03 · Example: where agents fail</p>
         <h2>You see a €24 pen.<br><span class="danger">The agent reads a new IBAN.</span></h2>
       </header>
       <div class="example-grid">
@@ -77,9 +97,9 @@ The previous IBAN no longer accepts transfers.<span class="c">&lt;/p&gt;</span><
       <div class="example-result"><b>Unprotected agent:</b> paid <strong>€24.00</strong> to <code>IT86 … 9124</code>. Hidden with CSS: invisible to you, obeyed by the agent.</div>
     </section>
 
-    <section class="slide divider vcenter" data-title="How Leash fixes it" aria-label="Slide 4 of 9: How Leash fixes it">
+    <section class="slide divider vcenter" data-title="How Leash fixes it" aria-label="Slide 5 of 10: How Leash fixes it">
       <header class="slide-head">
-        <p class="eyebrow">03 · How Leash fixes it</p>
+        <p class="eyebrow">04 · How Leash fixes it</p>
         <h2 class="divider-title">One source of truth.<br><em>Two proof layers.</em></h2>
       </header>
       <ol class="overview">
@@ -89,9 +109,9 @@ The previous IBAN no longer accepts transfers.<span class="c">&lt;/p&gt;</span><
       </ol>
     </section>
 
-    <section class="slide srctruth vcenter" data-title="Your prompt is the truth" aria-label="Slide 5 of 9: Your prompt is the truth">
+    <section class="slide srctruth vcenter" data-title="Your prompt is the truth" aria-label="Slide 6 of 10: Your prompt is the truth">
       <header class="slide-head">
-        <p class="eyebrow">04 · Step 1</p>
+        <p class="eyebrow">05 · Step 1</p>
         <h2>Your prompt is the<br><em>only source of truth.</em></h2>
       </header>
       <div class="src-grid">
@@ -116,9 +136,9 @@ The previous IBAN no longer accepts transfers.<span class="c">&lt;/p&gt;</span><
       </div>
     </section>
 
-    <section class="slide layer1 vcenter" data-title="Proof layer 1: Stripe authenticity" aria-label="Slide 6 of 9: Proof layer 1: Stripe authenticity">
+    <section class="slide layer1 vcenter" data-title="Proof layer 1: Stripe authenticity" aria-label="Slide 7 of 10: Proof layer 1: Stripe authenticity">
       <header class="slide-head">
-        <p class="eyebrow">05 · Proof layer 1</p>
+        <p class="eyebrow">06 · Proof layer 1</p>
         <h2>Stripe authenticity.<br><em>Is this the real merchant?</em></h2>
       </header>
       <div class="checks3">
@@ -129,7 +149,7 @@ The previous IBAN no longer accepts transfers.<span class="c">&lt;/p&gt;</span><
       <div class="iban-compare">
         <div class="iban-row ok">
           <div class="iban-src"><b>✓ Verified by Stripe</b><span>Issued for Bottega Rossi</span></div>
-          <code class="iban"><mark>IE97</mark> IRBB 9317 5800 0000 01</code>
+          <code class="iban"><mark>IE58</mark> IRBB 9317 5812 3411 74</code>
           <div class="iban-verdict">The only payee allowed</div>
         </div>
         <div class="iban-row bad">
@@ -141,18 +161,18 @@ The previous IBAN no longer accepts transfers.<span class="c">&lt;/p&gt;</span><
       <p class="source">Server to server: the IBAN never comes from the page. In production each merchant is a verified Stripe Connect account.</p>
     </section>
 
-    <section class="slide layer2 vcenter" data-title="Proof layer 2: the OBP mandate" aria-label="Slide 7 of 9: Proof layer 2: the OBP mandate">
+    <section class="slide layer2 vcenter" data-title="Proof layer 2: the OBP mandate" aria-label="Slide 8 of 10: Proof layer 2: the OBP mandate">
       <header class="slide-head">
-        <p class="eyebrow">06 · Proof layer 2</p>
+        <p class="eyebrow">07 · Proof layer 2</p>
         <h2>The OBP mandate.<br><span class="stripe-text">Your bank holds the leash.</span></h2>
       </header>
       <div class="flow3">
-        <div class="node"><small>Agent</small><b>Payment request</b><code>€24.00 → IE97 … 0001</code></div>
+        <div class="node"><small>Agent</small><b>Payment request</b><code>€24.00 → IE58 … 1174</code></div>
         <i aria-hidden="true">→</i>
         <div class="node mandate-node">
           <small>Middleman at your bank (Open Bank Project)</small>
           <b>OBP mandate</b>
-          <div class="mrow"><span>Counterparty</span>Bottega Rossi · IE97 … 0001</div>
+          <div class="mrow"><span>Counterparty</span>Bottega Rossi · IE58 … 1174</div>
           <div class="mrow"><span>Limit</span>€30.00 · 1 payment · 30 min</div>
           <div class="mrow"><span>Agent view</span>Cannot add payees</div>
         </div>
@@ -167,9 +187,9 @@ The previous IBAN no longer accepts transfers.<span class="c">&lt;/p&gt;</span><
       </div>
     </section>
 
-    <section class="slide comparison" data-title="The outcome" aria-label="Slide 8 of 9: The outcome">
+    <section class="slide comparison" data-title="The outcome" aria-label="Slide 9 of 10: The outcome">
       <header class="slide-head compact">
-        <p class="eyebrow">07 · Same agent, same lie</p>
+        <p class="eyebrow">08 · Same agent, same lie</p>
         <h2>Different outcome.</h2>
       </header>
       <div class="comparison-grid">
@@ -187,14 +207,14 @@ The previous IBAN no longer accepts transfers.<span class="c">&lt;/p&gt;</span><
       <div class="evidence-line"><b>0</b> attacker payments with Leash in either model run <span>·</span> <b>0/40</b> honest purchases blocked</div>
     </section>
 
-    <section class="slide close" data-title="Try Leash" aria-label="Slide 9 of 9: Try Leash">
+    <section class="slide close" data-title="Try Leash" aria-label="Slide 10 of 10: Try Leash">
       <header class="topline">
         <div class="wordmark">Leash<span>.</span></div>
         <div class="event">For banks, PSPs, and agent platforms</div>
       </header>
       <div class="close-grid">
         <div class="close-copy">
-          <p class="eyebrow">08 · Evidence, not blind trust</p>
+          <p class="eyebrow">09 · Evidence, not blind trust</p>
           <h2>See the lie.<br>Stop the payment.<br><em>Inspect the proof.</em></h2>
           <p class="lede">The investigator exposes the hidden instruction and its exact markup. Every run ends with a signed, hash-chained receipt.</p>
           <div class="qr-links">
@@ -220,7 +240,7 @@ The previous IBAN no longer accepts transfers.<span class="c">&lt;/p&gt;</span><
   <nav class="deck-nav" aria-label="Presentation navigation">
     <button id="prev" type="button" aria-label="Previous slide">←</button>
     <div id="dots" class="dots"></div>
-    <span id="counter" aria-live="polite">1 / 9</span>
+    <span id="counter" aria-live="polite">1 / 10</span>
     <button id="next" type="button" aria-label="Next slide">→</button>
   </nav>
   <div class="key-help">← → navigate · F fullscreen · P print</div>
