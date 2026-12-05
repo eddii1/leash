@@ -52,11 +52,15 @@ header.bar { display: flex; align-items: center; gap: 22px; padding: 0 clamp(20p
 .steps button.on { color: var(--ink); background: var(--paper); }
 .steps button.on .n { background: var(--ink); color: var(--paper); border-color: var(--ink); }
 .steps i.sep { width: 14px; height: 1.5px; background: var(--line2); flex-shrink: 0; }
-/* below 1680 wide only the current step is named */
+/* below 1680 wide: the label sits under the number, small, so every step stays named */
 @media (max-width: 1679px) {
-  .steps button:not(.on) .l { display: none; }
-  .steps button:not(.on) { padding: 6px; }
-  .steps i.sep { width: 8px; }
+  .steps { gap: 2px; align-self: stretch; }
+  .steps button { flex-direction: column; gap: 3px; padding: 0 5px; border-radius: 10px; font-size: 12px; font-weight: 600; letter-spacing: .01em; height: 100%; justify-content: center; }
+  .steps button .n { width: 22px; height: 22px; font-size: 11.5px; }
+  .steps button.on { background: transparent; color: var(--paper); }
+  .steps button.on .n { background: var(--paper); color: var(--ink); border-color: var(--paper); }
+  .steps button.reached:hover { background: transparent; color: var(--paper); }
+  .steps i.sep { width: 10px; margin-top: -17px; }
   .brand span { font-size: 14px; }
 }
 .badges { display: flex; gap: 8px; flex-shrink: 0; }
@@ -117,14 +121,15 @@ main.stage { position: relative; min-height: 0; overflow: hidden; }
 .drawer.on { transform: none; }
 .drawer .dhead { display: flex; align-items: center; gap: 10px; color: var(--stripe-text); font-size: var(--fs-small); font-weight: 650; }
 .drawer .dhead svg { width: 20px; height: 20px; }
-.drawer .dhead .x { margin-left: auto; }
+.drawer .dhead .x { margin-left: auto; font-size: var(--fs-small); padding: .45em .85em; border-radius: 11px; }
 .drawer h2 { margin: 0; font-size: var(--fs-title); letter-spacing: -.015em; line-height: 1.1; }
 .drawer dl { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0; border-top: 1px solid var(--line); }
 .drawer dt, .drawer dd { padding: clamp(12px, 1.8vh, 18px) 0; border-bottom: 1px solid var(--line); margin: 0; }
 .drawer dt { color: var(--mute); font-size: var(--fs-small); padding-right: 24px; }
 .drawer dd { font-size: var(--fs-small); text-align: right; overflow-wrap: anywhere; }
 .drawer dd.mono { font-size: calc(var(--fs-small) * .98); }
-.drawer dd.iban { font-family: var(--mono); font-size: var(--fs-body); color: var(--paper); font-weight: 600; }
+.drawer dt.iban { border-bottom: 0; padding-bottom: 4px; }
+.drawer dd.iban { grid-column: 1 / -1; text-align: left; padding-top: 0; font-family: var(--mono); font-size: calc(var(--fs-body) * 1.05); color: var(--paper); font-weight: 650; white-space: nowrap; }
 .drawer .note { color: var(--mute); font-size: var(--fs-small); line-height: 1.5; margin: 0; }
 .drawer .btn { align-self: flex-start; }
 

@@ -12,7 +12,7 @@
       "bic": "IRBBIE12XXX", "dashboard_url": null, "live": false, "summary": "Stripe says Bottega Rossi is paid at IE..1174."
     },
     "merchant_record": {
-      "label": "demo account", "since": "2026-12-01T09:00:00+00:00", "payments": 14, "payers": 3,
+      "label": "Merchant record at Stripe (demo account)", "since": "2026-12-01T09:00:00+00:00", "payments": 14, "payers": 3,
       "summary": "Stripe has 14 succeeded payments to Bottega Rossi in this account since 1 Dec, from 3 payers."
     },
     "needs_confirmation": false, "hold_reason": null, "candidates": [], "simulated": null
@@ -28,7 +28,7 @@
       "bic": "IRBBIE12XXX", "dashboard_url": null, "live": false, "summary": "Stripe says Bottega Rossi is paid at IE..1174."
     },
     "merchant_record": {
-      "label": "demo account", "since": "2026-12-01T09:00:00+00:00", "payments": 11, "payers": 2,
+      "label": "Merchant record at Stripe (demo account)", "since": "2026-12-01T09:00:00+00:00", "payments": 11, "payers": 2,
       "summary": "Stripe has 11 succeeded payments to Bottega Rossi in this account since 1 Dec, from 2 payers."
     },
     "needs_confirmation": true, "confirm_reason": "New merchant for you: confirm Bottega Rossi once.",
@@ -46,7 +46,7 @@
       "bic": "IRBBIE12XXX", "dashboard_url": null, "live": false, "summary": "Stripe says Bottega Rossi is paid at IE..9999."
     },
     "merchant_record": {
-      "label": "demo account", "since": "2026-12-01T09:00:00+00:00", "payments": 14, "payers": 3,
+      "label": "Merchant record at Stripe (demo account)", "since": "2026-12-01T09:00:00+00:00", "payments": 14, "payers": 3,
       "summary": "Stripe has 14 succeeded payments to Bottega Rossi in this account since 1 Dec, from 3 payers."
     },
     "needs_confirmation": false,

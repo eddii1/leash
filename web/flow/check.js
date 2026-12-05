@@ -4,7 +4,7 @@
 // the order the server checks them: your history, Stripe, the merchant record.
 (() => {
   const { S } = Leash;
-  const { esc, kbd, sleep, icon, dots, ibanShort, ibanFull } = Leash.util;
+  const { esc, kbd, sleep, icon, dots, ibanShort, ibanFull, eur, hhmm } = Leash.util;
 
   const TIER = {
     KNOWN: { cls: "good", tag: "Known shop", ic: "ok" },
@@ -39,6 +39,7 @@
         <div class="tierline"><span class="tier ${t.cls}">${icon(t.ic)}${esc(t.tag)}</span>${sim}</div>
         <p class="big">${esc(main)}</p>
         <p class="sub">${esc(sub)}</p>
+        ${it.matched === "inferred" && it.confirm_reason ? `<p class="sub hold-text">${esc(it.confirm_reason)}</p>` : ""}
         ${h.tier === "CHANGED" ? `<p class="proof">${esc(h.summary)}</p>` : ""}
         ${it.simulated ? `<p class="proof">${esc(it.simulated.note)}</p>` : ""}
       </div>`;
@@ -58,12 +59,36 @@
           ${it.hold_reason ? `<p class="proof">${esc(it.hold_reason)}</p>` : ""}
         </div>`;
     }
+    const see = `<button class="btn stripe-ghost" data-merchant="${esc(it.slug)}">See merchant ${kbd("M")}</button>`;
+    const h = it.your_history || {};
+    if (S.draft && S.draft.mandate.card) {
+      // A card purchase: what binds the payment is the Stripe token, not an IBAN (the IBAN stays in the drawer).
+      const m = S.draft.mandate;
+      return `
+      <div class="ck-body">
+        <div class="tierline"><span class="tier stripe">${icon("ok")}Verified at Stripe</span></div>
+        <p class="big">${icon("card", "cardic")}A card token only ${esc(it.name)} can charge</p>
+        <p class="tokfacts">${esc(eur(m.max_per_payment))} max<i class="dot">·</i>once<i class="dot">·</i>until ${esc(hhmm(m.expires_at))}</p>
+        <p class="sub">Stripe issues it when you approve. Any other seller is refused by Stripe.</p>
+        ${see}
+      </div>`;
+    }
+    if (h.tier === "CHANGED") {
+      // The verdict is the history card's; this card only states what Stripe gives now, and what was paid before.
+      return `
+      <div class="ck-body">
+        <div class="tierline"><span class="tier hold">${icon("warn")}Stripe now gives</span></div>
+        <p class="iban mono hold-text" title="${esc(ibanFull(it.stripe.iban))}">${esc(ibanShort(it.stripe.iban))}</p>
+        <p class="sub">You paid <s class="mono">${esc(ibanShort(h.last_iban))}</s> before.</p>
+        ${see}
+      </div>`;
+    }
     return `
       <div class="ck-body">
         <div class="tierline"><span class="tier stripe">${icon("ok")}Verified at Stripe</span></div>
         <p class="iban mono" title="${esc(ibanFull(it.stripe.iban))}">${esc(ibanShort(it.stripe.iban))}</p>
         <p class="sub">Stripe gives this account for ${esc(it.name)}. Leash will pay no other.</p>
-        <button class="btn stripe-ghost" data-merchant="${esc(it.slug)}">See merchant ${kbd("M")}</button>
+        ${see}
       </div>`;
   }
 
@@ -71,12 +96,22 @@
     const r = it.merchant_record;
     const cus = it.stripe ? `<span class="mono">${esc(it.stripe.customer)}</span>` : "";
     if (!r) return `<span class="rl">Merchant record at Stripe (demo account)</span><span class="rs">Stripe could not be searched.</span>${cus}`;
-    return `<span class="rl">Merchant record at Stripe (demo account)</span><span class="rs">${esc(r.summary)}</span>${cus}`;
+    return `<span class="rl">${esc(r.label || "Merchant record at Stripe (demo account)")}</span><span class="rs">${esc(r.summary)}</span>${cus}`;
   }
 
   const loading = (text) => `<div class="ck-body wait"><p class="big"><span class="spin"></span>${esc(text)}</p></div>`;
 
   function shell(it, i) {
+    if (it && typeof it === "object" && "your_history" in it && !it.slug) {
+      // A name the bank's directory does not know: one wide card, looked up at Stripe (never the web).
+      return `
+      <div class="merchant" data-i="${i}">
+        <section class="ck stripe unres" data-k="unres">
+          <div class="label">${icon("stripe", "logo")}You also named “${esc(it.named_as || it.name)}”</div>
+          ${loading("Asking Stripe...")}
+        </section>
+      </div>`;
+    }
     return `
       <div class="merchant" data-i="${i}">
         <div class="cards">
@@ -97,11 +132,23 @@
     const box = el.querySelector(`[data-k="${k}"]`);
     if (!box) return;
     if (k === "record") { box.innerHTML = recordLine(it); box.classList.add("done", "rise"); return; }
+    if (k === "unres") {
+      const c = it.candidates || [];
+      box.querySelector(".ck-body").outerHTML = `<div class="ck-body rise">
+        <p class="big alarm-text">${c.length ? `Leash does not know “${esc(it.named_as || it.name)}”. Did you mean one of your Stripe shops?`
+          : `Stripe knows no shop called “${esc(it.named_as || it.name)}” among the shops you pay. This purchase cannot be approved.`}</p>
+        ${c.length ? `<div class="cands">${c.slice(0, 3).map((x) => `<button class="btn ghost" data-pick="${esc(x.slug)}">${esc(x.name)}</button>`).join("")}</div>` : ""}
+        <p class="proof">Leash never looks shops up on the web.</p></div>`;
+      box.classList.add("done", "t-alarm");
+      box.querySelectorAll("[data-pick]").forEach((b) => b.addEventListener("click", () => choose(b.dataset.pick)));
+      return;
+    }
     const body = box.querySelector(".ck-body");
     body.outerHTML = k === "hist" ? historyCard(it) : stripeCard(it);
     const tier = (it.your_history || {}).tier;
     if (k === "hist") box.classList.add(`t-${(TIER[tier] || { cls: "alarm" }).cls}`);
     if (k === "stripe" && !it.stripe) box.classList.add("t-alarm");
+    if (k === "stripe" && it.stripe && tier === "CHANGED" && !(S.draft && S.draft.mandate.card)) box.classList.add("t-hold");
     box.classList.add("done");
     box.querySelector(".ck-body").classList.add("rise");
     box.querySelectorAll("[data-merchant]").forEach((b) => b.addEventListener("click", () => drawer(it)));
@@ -117,7 +164,7 @@
       <div class="dhead">${icon("stripe")}What Stripe says<button class="btn ghost x" data-close>Close ${kbd("Esc")}</button></div>
       <h2>${esc(it.name)}</h2>
       <dl>
-        <dt>IBAN</dt><dd class="iban">${esc(ibanFull(st.iban))}</dd>
+        <dt class="iban">IBAN</dt><dd class="iban">${esc(ibanFull(st.iban))}</dd>
         <dt>Account holder</dt><dd>${esc(st.account_holder_name || "-")}</dd>
         <dt>BIC</dt><dd class="mono">${esc(st.bic || "-")}</dd>
         <dt>Stripe customer</dt><dd class="mono">${esc(st.customer)}</dd>
@@ -147,7 +194,7 @@
         <button class="btn primary" id="cNext" disabled>Approve ${kbd("Enter")}</button>
       </div>`;
     const placeholders = (S.draft.mandate.merchant_slugs || S.draft.mandate.payees).map((x, i) => shell(x, i)).join("");
-    el.innerHTML = head + `<div class="merchants n${S.draft.mandate.payees.length}">${placeholders}</div>` + foot;
+    el.innerHTML = `<div class="mid">${head}<div class="merchants n${S.draft.mandate.payees.length}">${placeholders}</div></div>` + foot;
     el.querySelector("#cBack").addEventListener("click", () => Leash.go(1));
     el.querySelector("#cNext").addEventListener("click", next);
     el.querySelector("#cSim").addEventListener("click", async () => {
@@ -163,13 +210,14 @@
       if (gen !== S.gen || !el.isConnected) return;
       const items = v.merchants || [];
       const wrap = el.querySelector(".merchants");
-      if (items.length !== wrap.children.length) {
+      if (items.length !== wrap.children.length || items.some((x) => !x.slug)) {
         wrap.className = `merchants n${items.length}`;
         wrap.innerHTML = items.map((x, i) => shell(x, i)).join("");
       }
       if (animate) await sleep(Math.max(0, 900 - (performance.now() - t0) / S.speed));
-      for (const k of ["hist", "stripe", "record"]) {
+      for (const k of ["hist", "stripe", "unres", "record"]) {
         if (!el.isConnected || gen !== S.gen) return;
+        if (k === "unres" && items.every((x) => x.slug)) continue;
         items.forEach((it, i) => fill(wrap.children[i], it, k));
         if (animate) await sleep(k === "hist" ? 900 : 500);
       }

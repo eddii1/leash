@@ -137,6 +137,6 @@
       return false;
     },
     keys: () => (S.approved ? [["Enter", "see the rules"], ["←", "back"]]
-      : [["Enter", "approve"], ...(anyNew() || (anyChanged() && S.override) ? [["Space", "tick the confirmation"]] : []), ["←", "back"]]),
+      : [["Enter", "approve"], ...(!unresolved() && ((anyNew() && !anyChanged()) || (anyChanged() && S.override)) ? [["Space", "tick the confirmation"]] : []), ["←", "back"]]),
   });
 })();

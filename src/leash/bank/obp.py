@@ -56,6 +56,52 @@ AGENT_VIEW_PERMISSIONS: tuple[str, ...] = (
     "can_see_bank_account_balance",
 )
 
+VIEW_DESCRIPTION = "Leash executor: pays mandate counterparties only"
+
+
+def agent_view_definition() -> dict[str, Any]:
+    """The body scripts/obp_setup.py creates `_leash_agent` with (POST .../views/ManageCustomViews/target-views).
+    OBP has no endpoint through which the owner can read a custom view back (checked live 2026-12-05), so
+    this definition is what the approval shows, labelled as such."""
+    return {
+        "name": AGENT_VIEW_ID,
+        "description": VIEW_DESCRIPTION,
+        "metadata_view": AGENT_VIEW_ID,
+        "is_public": False,
+        "which_alias_to_use": "",
+        "hide_metadata_if_alias_used": False,
+        "allowed_permissions": list(AGENT_VIEW_PERMISSIONS),
+    }
+
+
+# What the approval shows of the bank binding must never carry a credential.
+SECRET_KEYS = ("token", "password", "consumer_key", "directlogin", "authorization", "secret")
+REDACTED = "[redacted]"
+
+
+def scrub(value: Any, secrets: tuple[str, ...] = ()) -> Any:
+    """`value` (JSON-like) without credentials: keys that name one are dropped, and any known secret string
+    (`secrets`: passwords, consumer key, tokens) is replaced wherever it appears."""
+    if isinstance(value, dict):
+        return {k: scrub(v, secrets) for k, v in value.items()
+                if not any(s in str(k).lower().replace("-", "_") for s in SECRET_KEYS)}
+    if isinstance(value, list):
+        return [scrub(v, secrets) for v in value]
+    if isinstance(value, str):
+        for secret in secrets:
+            if secret and len(secret) >= 4 and secret in value:
+                value = value.replace(secret, REDACTED)
+        return value
+    return value
+
+
+def binding_call(step: str, method: str, path: str, request: Any, response: Any, status: int | None,
+                 mode: str, **extra: Any) -> dict[str, Any]:
+    """One entry of the approve response's `bank.obp`: a call made to bind the mandate (docs/obp.md)."""
+    return {"step": step, "method": method, "path": path, "request": request, "response": response,
+            "status": status, "mode": mode, **extra}
+
+
 # Primary routing scheme of a payee counterparty. Must not be OBP, ACCOUNT_NUMBER or IBAN, which
 # make OBP resolve the payee to an OBP account (BankingData.scala getBankAccountFromCounterparty).
 PAYEE_PRIMARY_SCHEME = "EXTERNAL_IBAN"
@@ -406,6 +452,7 @@ class ObpBank(BankAdapter):
         self._reset_at = datetime.now(UTC)
         self._baseline_ids: set[str] = set()
         self._owner_counterparties: dict[str, str] | None = None  # IBAN -> counterparty_id
+        self._bindings: dict[str, list[dict[str, Any]]] = {}  # mandate id -> the calls that bound it
 
     # paths -----------------------------------------------------------------------------------
 
@@ -431,29 +478,50 @@ class ObpBank(BankAdapter):
 
     def bind_mandate(self, mandate: Mandate) -> Mandate:
         payees: list[Payee] = []
+        calls: list[dict[str, Any]] = []
+        self._bindings[mandate.id] = calls
         for payee in mandate.payees:
             name = f"{payee.name[:24]} #{uuid.uuid4().hex[:6]}"
-            created = self.client.request(
-                "owner",
-                "POST",
-                self._counterparties_path(OWNER_VIEW_ID),
-                json=counterparty_body(name, payee.iban, mandate.currency, f"Leash mandate {mandate.id}"),
-            ).expect(f"Creating the counterparty for {payee.name}")
+            body = counterparty_body(name, payee.iban, mandate.currency, f"Leash mandate {mandate.id}")
+            path = self._counterparties_path(OWNER_VIEW_ID)
+            resp = self.client.request("owner", "POST", path, json=body)
+            calls.append(self._call(f"Create the payee (counterparty): {payee.name}", resp, body))
+            created = resp.expect(f"Creating the counterparty for {payee.name}")
             counterparty_id = created.get("counterparty_id")
             if not counterparty_id:
                 raise ObpError(
                     f"OBP created a counterparty for {payee.name} but returned no counterparty_id", raw=created
                 )
-            self.client.request(
-                "owner",
-                "POST",
-                self._limits_path(AGENT_VIEW_ID, counterparty_id),
-                json=counterparty_limit_body(
-                    mandate.currency, mandate.max_per_payment, mandate.max_total, mandate.max_payments
-                ),
-            ).expect(f"Setting the counterparty limits for {payee.name} on view {AGENT_VIEW_ID}")
+            body = counterparty_limit_body(mandate.currency, mandate.max_per_payment, mandate.max_total,
+                                           mandate.max_payments)
+            resp = self.client.request("owner", "POST", self._limits_path(AGENT_VIEW_ID, counterparty_id), json=body)
+            calls.append(self._call(f"Set the limits: {payee.name}, on view {AGENT_VIEW_ID}", resp, body))
+            resp.expect(f"Setting the counterparty limits for {payee.name} on view {AGENT_VIEW_ID}")
             payees.append(payee.model_copy(update={"counterparty_id": counterparty_id}))
+        calls.append(binding_call(
+            "The agent's restricted access (view)", "POST",
+            f"/obp/v5.1.0{self._acct}/views/{CUSTOM_VIEW_MANAGER_ID}/target-views",
+            self._scrub(agent_view_definition()), None, None, self.mode,
+            source="as created by obp_setup.py",
+            note=("Created once by scripts/obp_setup.py and granted to the agent user. OBP has no endpoint "
+                  "through which the owner can read a custom view back, so this is the definition Leash "
+                  "created it with.")))
         return mandate.model_copy(update={"payees": payees})
+
+    def binding_calls(self, mandate_id: str) -> list[dict[str, Any]]:
+        return list(self._bindings.get(mandate_id, []))
+
+    def _secrets(self) -> tuple[str, ...]:
+        c = self.config
+        return (c.owner_password, c.agent_password, c.consumer_key, *self.client._tokens.values())
+
+    def _scrub(self, value: Any) -> Any:
+        return scrub(value, self._secrets())
+
+    def _call(self, step: str, resp: ObpResponse, request: Any) -> dict[str, Any]:
+        return binding_call(step, resp.method, resp.path, self._scrub(request),
+                            self._scrub(resp.body if resp.body is not None else resp.text), resp.status_code,
+                            self.mode, source="OBP answer")
 
     def expire_mandate(self, mandate: Mandate) -> None:
         # UNVERIFIED against the live sandbox: PUT on the v5.1.0 limits endpoint with zero values.
@@ -464,7 +532,7 @@ class ObpBank(BankAdapter):
                 "owner",
                 "PUT",
                 self._limits_path(AGENT_VIEW_ID, payee.counterparty_id),
-                json=counterparty_limit_body(mandate.currency, Decimal("0"), Decimal("0"), 0),
+                json=counterparty_limit_body(mandate.currency, Decimal(0), Decimal(0), 0),
             ).expect(f"Zeroing the counterparty limits for {payee.name}")
 
     def pay_as_owner(self, req: PaymentRequest) -> BankResult:

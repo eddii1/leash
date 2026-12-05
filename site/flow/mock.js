@@ -1,0 +1,114 @@
+"use strict";
+// ?mock=1: answers the mandate API from the fixtures in flow/mock/ so screens 1-5 run without the backend.
+// /api/config comes from the server when it answers, else from mock/config.json. Tiers: ?tier=known|new|changed
+// (default known); "Simulate an IBAN change" or the trust-iban_changed scenario gives CHANGED.
+window.LeashMock = (() => {
+  const realFetch = window.fetch.bind(window);
+  const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "Content-Type": "application/json" } });
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms * (Number(new URLSearchParams(location.search).get("speed")) || 1)));
+  let fx = {}, cfg = null, tier = "KNOWN";
+  const drafts = {};
+  let n = 0;
+
+  async function install(base, params) {
+    tier = (params.get("tier") || "known").toUpperCase();
+    const [verify, approve, config] = await Promise.all(["verify", "approve", "config"].map((f) => realFetch(base + f + ".json").then((r) => r.json())));
+    fx = { verify, approve };
+    cfg = config;
+    window.fetch = handle;
+  }
+
+  // A small, deterministic reading of the sentence: the shop it names, the amount, card or not.
+  function compile(sentence, chosen) {
+    const ms = cfg.merchants;
+    let m = chosen && chosen.length ? ms.find((x) => x.slug === chosen[0]) : ms.find((x) => sentence.toLowerCase().includes(x.name.toLowerCase()));
+    if (!m) {
+      const said = (sentence.match(/\b(?:from|at)\s+([A-Z][\w']*(?:\s+[A-Z][\w']*)*)/) || [])[1];
+      return { status: 422, body: { detail: "I could not match a merchant your bank knows.", unknown_merchants: said ? [said] : [] } };
+    }
+    const amt = sentence.match(/(?:(?:up to|max|under|no more than|budget)\s+)?(\d+(?:[.,]\d+)?)\s*(?:euros?|eur|€)?(?:\s+max)?/i);
+    if (!amt) return { status: 422, body: { detail: "Please say how much you allow." } };
+    const cap = amt[1].replace(",", ".");
+    const card = /\bpay(?:ing)?\s+(?:by|with)\s+(?:my\s+)?(?:credit\s+|debit\s+)?card\b/i.test(sentence);
+    const sc = [...cfg.attacks, ...cfg.legit].find((s) => s.task === sentence);
+    const product = sc ? sc.product.replace(/-/g, " ") : sentence.replace(/^(buy|get|order)\s+(me\s+)?(the\s+|a\s+)?/i, "").split(/\s+from\s+/i)[0];
+    const expires = new Date(Date.now() + 30 * 60000).toISOString();
+    const id = `m-mock${String(++n).padStart(3, "0")}`;
+    const mandate = {
+      id, sentence, merchant_slugs: [m.slug], payees: [{ name: m.name, iban: m.iban, counterparty_id: null }], items: [product],
+      max_per_payment: cap, max_total: cap, max_payments: 1, currency: "EUR", expires_at: expires, approved_at: null,
+      plain_words: `Pay only ${m.name}, at most €${cap} in one payment.`, spent: "0", payments_made: 0, stripe: null, card, verification: null,
+    };
+    const extraction = {
+      merchants: [{ slug: m.slug, name: m.name, named_as: chosen ? "" : m.name, matched: chosen ? "inferred" : "named" }],
+      product, price_cap: cap, per_payment: cap, payments: 1, expires_at: expires, expires_in_minutes: 30,
+      how: { amount: `your words: '${amt[0].trim()}' (the model agreed)`, merchant: `your words: '${m.name}'`,
+        payments: "1: you did not ask for more (default)", expiry: "30 minutes: you did not say (default)",
+        product: "the model's reading of your words", reader: "mock" },
+      method: card ? "card" : "bank_transfer", unknown_merchants: [],
+    };
+    drafts[id] = { mandate, extraction, merchant: m };
+    return { status: 200, body: { mandate, extraction } };
+  }
+
+  const swap = (o, m) => JSON.parse(JSON.stringify(o).replaceAll("Bottega Rossi", m.name).replaceAll("bottega-rossi", m.slug));
+
+  async function handle(url, opts = {}) {
+    if (typeof url !== "string" || !url.startsWith("/api/")) return realFetch(url, opts);
+    const path = url.split("?")[0];
+    const q = new URLSearchParams(url.split("?")[1] || "");
+    const body = opts.body ? JSON.parse(opts.body) : {};
+    if (path === "/api/config") {
+      try { const r = await realFetch(url, opts); if (r.ok) { cfg = await r.clone().json(); return r; } } catch (e) { /* offline */ }
+      return json(cfg);
+    }
+    if (path === "/api/mandate") {
+      await wait(700);
+      const r = compile(body.sentence || "", body.merchants);
+      return json(r.body, r.status);
+    }
+    if (path === "/api/merchants/lookup") {
+      const name = q.get("name") || "";
+      const near = cfg.merchants.filter((m) => m.name.split(" ")[0].toLowerCase() === name.split(" ")[0].toLowerCase());
+      return json({ slug: null, name, named_as: name, candidates: near.map((m) => ({ slug: m.slug, name: m.name, customer: "cus_mock", score: 0.9, in_directory: true, dashboard_url: null })),
+        hold_reason: near.length ? `"${name}" is not a merchant Leash knows.` : `Stripe knows no merchant called "${name}" among the shops you pay through Stripe.` });
+    }
+    let mm = path.match(/^\/api\/mandate\/([^/]+)\/verify$/);
+    if (mm) {
+      const d = drafts[mm[1]];
+      if (!d) return json({ detail: "unknown mandate" }, 404);
+      await wait(1100);
+      const t = q.get("simulate") === "iban_changed" ? "CHANGED" : tier;
+      const item = swap(fx.verify[t] || fx.verify.KNOWN, d.merchant);
+      if (t !== "CHANGED") item.simulated = null;
+      d.verify = item;
+      d.mandate.payees = [{ name: d.merchant.name, iban: item.stripe.iban, counterparty_id: null }];
+      return json({ merchants: [item], can_approve: !item.hold_reason, stripe_mode: "sim", mandate: d.mandate });
+    }
+    mm = path.match(/^\/api\/mandate\/([^/]+)\/approve$/);
+    if (mm) {
+      const d = drafts[mm[1]];
+      if (!d) return json({ detail: "unknown mandate" }, 404);
+      const it = d.verify;
+      if (it && it.your_history.tier === "CHANGED" && !body.override_changed) return json({ detail: `HOLD: ${it.hold_reason}` }, 409);
+      if (it && it.needs_confirmation && !body.confirm_new) return json({ detail: it.confirm_reason }, 409);
+      await wait(900);
+      const res = swap(d.mandate.card ? fx.approve.card : fx.approve.bank, d.merchant);
+      const iban = it && it.simulated ? it.simulated.real_iban : (it ? it.stripe.iban : d.merchant.iban);
+      const mandate = { ...d.mandate, approved_at: new Date().toISOString(),
+        payees: [{ name: d.merchant.name, iban: d.mandate.card ? d.merchant.iban : iban, counterparty_id: "cp-0001" }] };
+      res.mandate = mandate;
+      res.bank.counterparties = mandate.payees;
+      res.bank.limits = { per_payment: mandate.max_per_payment, total: mandate.max_total, payments: mandate.max_payments };
+      const cap = Number(mandate.max_per_payment).toFixed(2);
+      res.bank.obp = JSON.parse(JSON.stringify(res.bank.obp).replaceAll("IE58IRBB93175812341174", mandate.payees[0].iban)
+        .replaceAll("30.00", cap).replaceAll("m-mock001", mandate.id));
+      for (const t of res.spt) { t.max_amount = t.amount = mandate.max_per_payment; t.expires_at = mandate.expires_at; }
+      for (const s of res.stripe) s.iban = iban;
+      return json(res);
+    }
+    return realFetch(url, opts);
+  }
+
+  return { install };
+})();

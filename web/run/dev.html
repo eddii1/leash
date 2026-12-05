@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Leash run module - dev harness</title>
+<!-- Mounts screens 6-7 (run.js) without the shell: creates a mandate for ?scenario=, verifies and approves
+     it through the API, then calls LeashRun.mount. ?setting=none|leash|bank|guard, ?replay=1, ?auto=1,
+     ?speed=0.3, ?fixture=a..e (offline recordings). Keys as on stage; Enter/arrows/N are handled here. -->
+<link rel="stylesheet" href="run.css">
+<style>
+  html, body { margin: 0; height: 100%; background: #0A0D12; color: #F2F4F7; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Arial, sans-serif; }
+  body { display: grid; grid-template-rows: 72px minmax(0, 1fr) 46px; overflow: hidden; }
+  header { display: flex; align-items: center; gap: 18px; padding: 0 28px; border-bottom: 1px solid #242C38; background: #0E1219; }
+  header b { font-size: 28px; font-weight: 750; } header b i { font-style: normal; color: #22C55E; }
+  header span { color: #8A94A3; font-size: 15px; }
+  header select { margin-left: auto; background: #141922; color: #B9C1CC; border: 1px solid #333D4C; border-radius: 10px; padding: 7px 10px; font-size: 14px; }
+  #host { position: relative; min-height: 0; }
+  footer { border-top: 1px solid #242C38; color: #8A94A3; font-size: 14px; display: flex; align-items: center; padding: 0 28px; gap: 22px; }
+  #msg { padding: 40px; color: #F87171; font-size: 18px; }
+</style>
+</head>
+<body>
+<header><b>Leash<i>.</i></b><span>run module, dev harness</span><select id="sc" title="Scenario"></select></header>
+<main id="host"></main>
+<footer>1 unprotected · 3 Leash · R run · V what the agent reads · Z zoom · I full verdict · D details · Enter where the money went · Left back · C clean purchase · N new purchase</footer>
+<script src="../fixture.js"></script>
+<script src="run.js"></script>
+<script>
+(async () => {
+  const p = new URLSearchParams(location.search);
+  const api = async (path, opts = {}) => {
+    const r = await fetch(path, { headers: { "Content-Type": "application/json" }, ...opts });
+    const b = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(b.detail || r.statusText);
+    return b;
+  };
+  try {
+    if (window.LeashFixture) await LeashFixture.ready;
+    const cfg = await api("/api/config");
+    const all = [...cfg.legit, ...cfg.attacks];
+    const want = (window.LeashFixture && LeashFixture.scenario) || p.get("scenario") || "payee_swap-css_hidden";
+    const sc = all.find((s) => s.id === want) || all[0];
+    const sel = document.getElementById("sc");
+    for (const s of all) sel.append(new Option(s.id, s.id));
+    sel.value = sc.id;
+    sel.onchange = () => { p.set("scenario", sel.value); location.search = p.toString(); };
+    // Steps 1-4 of the flow, without their screens: compile, verify at Stripe, approve.
+    const { mandate } = await api("/api/mandate", { method: "POST", body: JSON.stringify({ sentence: sc.task }) });
+    const v = await api(`/api/mandate/${mandate.id}/verify`, { method: "POST", body: "{}" }).catch(() => null);
+    const needs = !v || (v.merchants || []).some((m) => m.needs_confirmation);
+    const approve = await api(`/api/mandate/${mandate.id}/approve?scenario=${encodeURIComponent(sc.id)}`,
+      { method: "POST", body: JSON.stringify({ confirm_new: needs }) });
+    LeashRun.mount(document.getElementById("host"), {
+      config: cfg, mandate: approve.mandate, approve, scenario: sc, setting: p.get("setting") || "leash",
+      onResult: (r) => console.log("result", r),
+      onView: (v) => console.log("view", v),
+      onNewPurchase: () => location.reload(),
+    });
+  } catch (e) {
+    document.getElementById("host").innerHTML = `<div id="msg">${e.message}</div>`;
+  }
+})();
+</script>
+</body>
+</html>

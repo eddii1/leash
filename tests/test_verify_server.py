@@ -201,8 +201,35 @@ def test_approve_new_needs_confirm_new_then_binds_at_the_bank(client, rail):
     iban = rail.merchant_account("bottega-rossi").iban
     (cp,) = body["bank"]["counterparties"]
     assert cp["name"] == "Bottega Rossi" and cp["iban"] == iban and cp["counterparty_id"]
-    assert body["bank"]["limits"] == {"per_payment": "24.00", "total": "24.00", "payments": 1}
+    assert body["bank"]["limits"] == {"per_payment": "24.00", "total": "24.00", "payments": 1,
+                                      "source": "your words", "enforced_by": "your bank (OBP)"}
     assert body["bank"]["view"] == "_leash_agent" and body["bank"]["mode"] == "sim"
+    assert (cp["name_source"], cp["iban_source"]) == ("your words", "Stripe")
+    rules = {r["rule"]: r for r in body["bank"]["rules"]}
+    assert rules["Payee name"]["source"] == "your words" and rules["Payee IBAN"] == {
+        "rule": "Payee IBAN", "value": iban, "source": "Stripe"}
+    assert rules["Max per payment"]["source"] == rules["Max in total"]["source"] == "your words"
+    assert rules["Number of payments"]["source"] == rules["Valid until"]["source"] == "Leash default"
+    assert rules["Enforced by"]["source"] == "your bank (OBP)"
+
+
+def test_approve_shows_the_obp_calls_that_bound_the_mandate_without_secrets(client, rail, monkeypatch):
+    monkeypatch.setenv("OBP_OWNER_PASSWORD", "pw-should-never-show")
+    mid = _draft(client)["mandate"]["id"]
+    client.post(f"/api/mandate/{mid}/verify")
+    body = client.post(f"/api/mandate/{mid}/approve", json={"confirm_new": True}).json()
+    iban = rail.merchant_account("bottega-rossi").iban
+    cp, lim, view = body["bank"]["obp"]
+    assert cp["step"] == "Create the payee (counterparty): Bottega Rossi" and cp["mode"] == "sim"
+    assert cp["method"] == "POST" and cp["path"].endswith("/owner/counterparties") and cp["status"] == 201
+    assert cp["request"]["other_account_routing_address"] == iban == cp["response"]["other_account_routing_address"]
+    assert cp["response"]["counterparty_id"] == body["bank"]["counterparties"][0]["counterparty_id"]
+    assert lim["step"] == "Set the limits: Bottega Rossi, on view _leash_agent"
+    assert lim["request"]["max_single_amount"] == "24.00" and lim["request"]["max_number_of_transactions"] == 1
+    assert lim["path"].endswith(f"/views/_leash_agent/counterparties/{cp['response']['counterparty_id']}/limits")
+    assert view["step"] == "The agent's restricted access (view)" and view["source"] == "as created by obp_setup.py"
+    text = str(body)
+    assert "pw-should-never-show" not in text and "DirectLogin" not in text and "consumer_key" not in text
     assert body["stripe"][0]["iban"] == iban and body["merchants"][0]["decision"] == "confirmed"
     assert body["mandate"]["approved_at"]
 

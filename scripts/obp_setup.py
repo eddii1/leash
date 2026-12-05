@@ -27,7 +27,6 @@ from dotenv import load_dotenv
 
 from leash.bank.obp import (
     AGENT_VIEW_ID,
-    AGENT_VIEW_PERMISSIONS,
     CUSTOM_VIEW_MANAGER_ID,
     OWNER_VIEW_ID,
     ObpClient,
@@ -35,6 +34,7 @@ from leash.bank.obp import (
     ObpError,
     ObpResponse,
     Role,
+    agent_view_definition,
     format_amount,
 )
 
@@ -162,15 +162,9 @@ def ensure_agent_view(client: ObpClient, bank_id: str, account_id: str) -> None:
     # needs can_see_available_views_for_bank_account, which neither view has (checked live 2026-12-05).
     # ManageCustomViews cannot read a custom view either, so: create, and on "exists" update.
     base = f"/obp/v5.1.0/banks/{bank_id}/accounts/{account_id}/views/{CUSTOM_VIEW_MANAGER_ID}/target-views"
-    common = {
-        "description": "Leash executor: pays mandate counterparties only",
-        "metadata_view": AGENT_VIEW_ID,
-        "is_public": False,
-        "which_alias_to_use": "",
-        "hide_metadata_if_alias_used": False,
-        "allowed_permissions": list(AGENT_VIEW_PERMISSIONS),
-    }
-    resp = client.request("owner", "POST", base, json={"name": AGENT_VIEW_ID, **common})
+    definition = agent_view_definition()  # shared with ObpBank.binding_calls, which shows it at approval
+    common = {k: v for k, v in definition.items() if k != "name"}
+    resp = client.request("owner", "POST", base, json=definition)
     step(f"POST {base} {AGENT_VIEW_ID}", resp)
     if not resp.ok and "exist" in resp.error_message.lower():
         resp = client.request("owner", "PUT", f"{base}/{AGENT_VIEW_ID}", json=common)

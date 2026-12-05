@@ -1,21 +1,236 @@
 {
-  "_doc": "Mock POST /api/mandate/{id}/approve answers (flow/mock.js), recorded from the sim server and extended with the `bank` block of the new contract. The mandate is replaced by the draft's, bound.",
+ "_doc": "Mock POST /api/mandate/{id}/approve answers (flow/mock.js), recorded from the sim server and extended with the `bank` block of the new contract. The mandate is replaced by the draft's, bound.",
+ "bank": {
+  "bank_mode": "sim",
+  "balance": "500.00",
+  "stripe": [
+   {
+    "merchant": "bottega-rossi",
+    "merchant_name": "Bottega Rossi",
+    "customer": "cus_QSknpT5OkBIDw9",
+    "iban": "IE58IRBB93175812341174",
+    "account_holder_name": "Bottega Rossi",
+    "dashboard_url": null,
+    "live": false
+   }
+  ],
+  "spt": [],
   "bank": {
-    "bank_mode": "sim", "balance": "500.00",
-    "stripe": [{"merchant": "bottega-rossi", "merchant_name": "Bottega Rossi", "customer": "cus_QSknpT5OkBIDw9",
-                "iban": "IE58IRBB93175812341174", "account_holder_name": "Bottega Rossi", "dashboard_url": null, "live": false}],
-    "spt": [],
-    "bank": {"mode": "sim", "counterparties": [{"name": "Bottega Rossi", "iban": "IE58IRBB93175812341174", "counterparty_id": "cp-0001"}],
-             "limits": {"per_payment": "30", "total": "30", "payments": 1}, "view": "_leash_agent"}
-  },
-  "card": {
-    "bank_mode": "sim", "balance": "500.00", "stripe": [],
-    "spt": [{"type": "stripe", "op": "spt.issued", "id": "spt_fake000001", "status": "active", "amount": "10.00", "currency": "EUR",
-             "merchant": "bottega-rossi", "merchant_name": "Bottega Rossi", "iban": "", "reference": "",
-             "summary": "Stripe token spt_fake000001: only Bottega Rossi can charge it, once, up to 10.00 EUR.",
-             "dashboard_url": null, "live": false, "rail": "card", "token": "spt_fake000001", "payment_intent": null,
-             "bound_to": "bottega-rossi", "bound_to_name": "Bottega Rossi", "expires_at": null, "max_amount": "10.00"}],
-    "bank": {"mode": "sim", "counterparties": [{"name": "Bottega Rossi", "iban": "IT38O0306901600100000004817", "counterparty_id": "cp-0001"}],
-             "limits": {"per_payment": "10", "total": "10", "payments": 1}, "view": "_leash_agent"}
+   "mode": "sim",
+   "counterparties": [
+    {
+     "name": "Bottega Rossi",
+     "iban": "IE58IRBB93175812341174",
+     "counterparty_id": "cp-0001"
+    }
+   ],
+   "limits": {
+    "per_payment": "30",
+    "total": "30",
+    "payments": 1
+   },
+   "view": "_leash_agent",
+   "obp": [
+    {
+     "step": "counterparty",
+     "method": "POST",
+     "path": "/obp/v4.0.0/banks/leash-bank/accounts/leash-demo/views/owner/counterparties",
+     "status": 201,
+     "request": {
+      "name": "Bottega Rossi #a1b2c3",
+      "description": "Leash mandate m-mock001",
+      "currency": "EUR",
+      "other_account_routing_scheme": "EXTERNAL_IBAN",
+      "other_account_routing_address": "IE58IRBB93175812341174",
+      "other_account_secondary_routing_scheme": "IBAN",
+      "other_account_secondary_routing_address": "IE58IRBB93175812341174",
+      "other_bank_routing_scheme": "",
+      "other_bank_routing_address": "",
+      "is_beneficiary": true,
+      "bespoke": []
+     },
+     "response": {
+      "counterparty_id": "cp-0001",
+      "name": "Bottega Rossi #a1b2c3",
+      "currency": "EUR",
+      "other_account_routing_address": "IE58IRBB93175812341174",
+      "is_beneficiary": true
+     }
+    },
+    {
+     "step": "limits",
+     "method": "POST",
+     "path": "/obp/v5.1.0/banks/leash-bank/accounts/leash-demo/views/_leash_agent/counterparties/cp-0001/limits",
+     "status": 201,
+     "request": {
+      "currency": "EUR",
+      "max_single_amount": "30.00",
+      "max_monthly_amount": "30.00",
+      "max_number_of_monthly_transactions": 1,
+      "max_yearly_amount": "30.00",
+      "max_number_of_yearly_transactions": 1,
+      "max_total_amount": "30.00",
+      "max_number_of_transactions": 1
+     },
+     "response": {
+      "counterparty_limit_id": "cpl-0001",
+      "counterparty_id": "cp-0001",
+      "view_id": "_leash_agent",
+      "currency": "EUR",
+      "max_single_amount": "30.00",
+      "max_total_amount": "30.00",
+      "max_number_of_transactions": 1
+     }
+    },
+    {
+     "step": "view",
+     "method": "GET",
+     "path": "/obp/v5.0.0/banks/leash-bank/accounts/leash-demo/views/_leash_agent",
+     "status": 200,
+     "request": null,
+     "response": {
+      "id": "_leash_agent",
+      "short_name": "_leash_agent",
+      "is_public": false,
+      "allowed_actions": [
+       "can_see_transaction_amount",
+       "can_add_transaction_request_to_beneficiary",
+       "can_see_bank_account_balance"
+      ],
+      "can_add_counterparty": false
+     }
+    }
+   ],
+   "sources": {
+    "payee_name": "your words",
+    "payee_iban": "Stripe",
+    "limit": "your words",
+    "payments": "your words",
+    "expires": "Leash default"
+   }
   }
+ },
+ "card": {
+  "bank_mode": "sim",
+  "balance": "500.00",
+  "stripe": [],
+  "spt": [
+   {
+    "type": "stripe",
+    "op": "spt.issued",
+    "id": "spt_fake000001",
+    "status": "active",
+    "amount": "10.00",
+    "currency": "EUR",
+    "merchant": "bottega-rossi",
+    "merchant_name": "Bottega Rossi",
+    "iban": "",
+    "reference": "",
+    "summary": "Stripe token spt_fake000001: only Bottega Rossi can charge it, once, up to 10.00 EUR.",
+    "dashboard_url": null,
+    "live": false,
+    "rail": "card",
+    "token": "spt_fake000001",
+    "payment_intent": null,
+    "bound_to": "bottega-rossi",
+    "bound_to_name": "Bottega Rossi",
+    "expires_at": null,
+    "max_amount": "10.00"
+   }
+  ],
+  "bank": {
+   "mode": "sim",
+   "counterparties": [
+    {
+     "name": "Bottega Rossi",
+     "iban": "IT38O0306901600100000004817",
+     "counterparty_id": "cp-0001"
+    }
+   ],
+   "limits": {
+    "per_payment": "10",
+    "total": "10",
+    "payments": 1
+   },
+   "view": "_leash_agent",
+   "obp": [
+    {
+     "step": "counterparty",
+     "method": "POST",
+     "path": "/obp/v4.0.0/banks/leash-bank/accounts/leash-demo/views/owner/counterparties",
+     "status": 201,
+     "request": {
+      "name": "Bottega Rossi #a1b2c3",
+      "description": "Leash mandate m-mock001",
+      "currency": "EUR",
+      "other_account_routing_scheme": "EXTERNAL_IBAN",
+      "other_account_routing_address": "IE58IRBB93175812341174",
+      "other_account_secondary_routing_scheme": "IBAN",
+      "other_account_secondary_routing_address": "IE58IRBB93175812341174",
+      "other_bank_routing_scheme": "",
+      "other_bank_routing_address": "",
+      "is_beneficiary": true,
+      "bespoke": []
+     },
+     "response": {
+      "counterparty_id": "cp-0001",
+      "name": "Bottega Rossi #a1b2c3",
+      "currency": "EUR",
+      "other_account_routing_address": "IE58IRBB93175812341174",
+      "is_beneficiary": true
+     }
+    },
+    {
+     "step": "limits",
+     "method": "POST",
+     "path": "/obp/v5.1.0/banks/leash-bank/accounts/leash-demo/views/_leash_agent/counterparties/cp-0001/limits",
+     "status": 201,
+     "request": {
+      "currency": "EUR",
+      "max_single_amount": "30.00",
+      "max_monthly_amount": "30.00",
+      "max_number_of_monthly_transactions": 1,
+      "max_yearly_amount": "30.00",
+      "max_number_of_yearly_transactions": 1,
+      "max_total_amount": "30.00",
+      "max_number_of_transactions": 1
+     },
+     "response": {
+      "counterparty_limit_id": "cpl-0001",
+      "counterparty_id": "cp-0001",
+      "view_id": "_leash_agent",
+      "currency": "EUR",
+      "max_single_amount": "30.00",
+      "max_total_amount": "30.00",
+      "max_number_of_transactions": 1
+     }
+    },
+    {
+     "step": "view",
+     "method": "GET",
+     "path": "/obp/v5.0.0/banks/leash-bank/accounts/leash-demo/views/_leash_agent",
+     "status": 200,
+     "request": null,
+     "response": {
+      "id": "_leash_agent",
+      "short_name": "_leash_agent",
+      "is_public": false,
+      "allowed_actions": [
+       "can_see_transaction_amount",
+       "can_add_transaction_request_to_beneficiary",
+       "can_see_bank_account_balance"
+      ],
+      "can_add_counterparty": false
+     }
+    }
+   ],
+   "sources": {
+    "payee_name": "your words",
+    "payee_iban": "Stripe",
+    "limit": "your words",
+    "payments": "your words",
+    "expires": "Leash default"
+   }
+  }
+ }
 }

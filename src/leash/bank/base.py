@@ -26,6 +26,11 @@ class BankAdapter(ABC):
         Called once, when the user approves. Fresh counterparties per mandate, because OBP limit
         counters sum past payments. Returns the mandate with every payee.counterparty_id filled."""
 
+    def binding_calls(self, mandate_id: str) -> list[dict]:
+        """The calls made to the bank by `bind_mandate` for this mandate, without any credential:
+        [{step, method, path, request, response, status, mode, source, ...}] (docs/obp.md)."""
+        return []
+
     @abstractmethod
     def expire_mandate(self, mandate: Mandate) -> None:
         """With the OWNER's access, set the mandate's counterparty limits to zero, so the bank itself

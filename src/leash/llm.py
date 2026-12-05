@@ -59,7 +59,7 @@ def complete_json(system: str, prompt: str, model: str | None = None, max_tokens
 
 def parse_json(text: str) -> dict:
     text = text.strip()
-    fenced = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", text, re.S)
+    fenced = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", text, re.DOTALL)
     if fenced:
         text = fenced.group(1)
     start = text.find("{")
@@ -113,7 +113,7 @@ def _claude_cli(system: str, prompt: str, model: str) -> str:
         "--no-session-persistence", "--strict-mcp-config", "--output-format", "text",
     ]
     try:
-        out = subprocess.run(cmd, input=prompt, capture_output=True, text=True, timeout=180, cwd="/tmp")
+        out = subprocess.run(cmd, input=prompt, capture_output=True, text=True, timeout=180, cwd="/tmp", check=False)
     except subprocess.TimeoutExpired as e:
         raise LLMError("claude CLI timed out") from e
     if out.returncode != 0:

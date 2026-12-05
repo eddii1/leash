@@ -93,6 +93,11 @@
         sub: minutes > 0 ? `until ${hhmm(x.expires_at || m.expires_at)}` : "",
         spans: [isDefault(how, "expiry") ? null : howSpan(s, how, "expiry") || reSpan(s, EXPIRES)].filter(Boolean), none: "(Leash default)" },
     ];
+    for (const name of x.unknown_merchants || []) {
+      // A shop the sentence names that the bank's directory does not know: screen 3 looks it up at Stripe.
+      out.splice(1, 0, { f: "unknown", k: "Also named", v: name, warn: true, sub: "not a shop Leash knows: checked at Stripe next",
+        spans: [withCue(s, find(s, name))].filter(Boolean), none: "" });
+    }
     if (m.card) {
       out.push({ f: "card", k: "Pay by", v: "Card, with a Stripe token", stripe: true,
         spans: [reSpan(s, CARD)].filter(Boolean), none: "(your words)" });
@@ -137,11 +142,11 @@
     }
     const { rows, proof } = rules(S.draft);
     const s = S.draft.mandate.sentence;
-    el.innerHTML = `
+    el.innerHTML = `<div class="mid">
       <div class="label">Your words, as rules</div>
       <p class="said">“${marked(s, rows)}”</p>
       <div class="rules">${rows.map((r) => `
-        <div class="rule${r.stripe ? " stripe" : ""}" data-f="${r.f}">
+        <div class="rule${r.stripe ? " stripe" : ""}${r.warn ? " warn" : ""}" data-f="${r.f}">
           <span class="k">${esc(r.k)}</span>
           <span class="v">${r.stripe ? icon("card") : ""}${esc(r.v)}${r.sub ? `<small>${esc(r.sub)}</small>` : ""}</span>
           <span class="src">${r.spans.length
@@ -150,7 +155,7 @@
         </div>`).join("")}
       </div>
       <p class="foot">Written from your words only. The agent has not opened a single page yet.</p>
-      ${proof.length ? `<div class="proof">${proof.map(esc).join("<br>")}</div>` : ""}
+      ${proof.length ? `<div class="proof">${proof.map(esc).join("<br>")}</div>` : ""}</div>
       <div class="actions">
         <button class="btn ghost" id="uBack">${kbd("←")}Change</button>
         <span class="grow"></span>
@@ -165,7 +170,7 @@
     });
     const reveal = (row) => { row.classList.add("show"); marks(row.dataset.f).forEach((mk) => mk.classList.add("lit")); };
     const all = [...el.querySelectorAll(".rule")];
-    const tail = el.querySelectorAll(".foot, .proof, .actions");
+    const tail = el.querySelectorAll(".foot, .mid > .proof, .actions");
     if (!animate) { all.forEach(reveal); tail.forEach((t) => t.classList.add("show")); return; }
     el.classList.add("anim");
     (async () => {

@@ -11,6 +11,7 @@ import pytest
 
 from leash.bank.obp import (
     AGENT_VIEW_ID,
+    AGENT_VIEW_PERMISSIONS,
     PAYEE_PRIMARY_SCHEME,
     ObpAuthError,
     ObpBank,
@@ -527,3 +528,51 @@ def test_parse_obp_error(body, text, code) -> None:
 def test_obp_timestamp_format() -> None:
     at = datetime(2026, 12, 4, 9, 5, 7, 123456, tzinfo=UTC)
     assert obp_timestamp(at) == "2026-12-04T09:05:07.123Z"
+
+
+# ------------------------------------------------------------------------------- what approval shows
+
+
+def test_binding_calls_record_the_exact_bodies_in_order(obp: FakeObp, bank: ObpBank) -> None:
+    obp.on("POST", CP_PATH_OWNER, 201, {"counterparty_id": "cp-new", "name": "Bottega Rossi #abc"})
+    limits_path = f"/obp/v5.1.0{ACCT}/views/{AGENT_VIEW_ID}/counterparties/cp-new/limits"
+    obp.on("POST", limits_path, 201, {"counterparty_limit_id": "l-1", "max_single_amount": "60.00"})
+    m = mandate(max_per_payment=Decimal(60), max_total=Decimal(100), max_payments=3)
+    bank.bind_mandate(m)
+    calls = bank.binding_calls(m.id)
+    assert [c["step"].split(":")[0] for c in calls] == [
+        "Create the payee (counterparty)", "Set the limits", "The agent's restricted access (view)"]
+    cp, lim, view = calls
+    assert (cp["method"], cp["path"], cp["status"], cp["mode"]) == ("POST", CP_PATH_OWNER, 201, "live")
+    assert cp["request"] == obp.bodies("POST", CP_PATH_OWNER)[0]
+    assert cp["response"] == {"counterparty_id": "cp-new", "name": "Bottega Rossi #abc"}
+    assert lim["path"] == limits_path and lim["request"] == obp.bodies("POST", limits_path)[0]
+    assert lim["response"]["counterparty_limit_id"] == "l-1"
+    assert view["source"] == "as created by obp_setup.py" and view["response"] is None
+    assert view["request"]["allowed_permissions"] == list(AGENT_VIEW_PERMISSIONS)
+    assert "can_add_counterparty" not in json.dumps(view["request"])
+    assert bank.binding_calls("m-unknown") == []
+
+
+def test_binding_calls_carry_no_credential(obp: FakeObp, bank: ObpBank) -> None:
+    # A careless (or hostile) answer that echoes credentials must not reach the approval screen.
+    def echo(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(201, json={
+            "counterparty_id": "cp-new", "token": "tok-alice-1", "consumer_key": "ck-value",
+            "note": f"auth was {request.headers['DirectLogin']}, password pw-owner",
+            "nested": [{"DirectLogin": "token=x", "Authorization": "y", "ok": "kept"}]})
+    obp.routes[("POST", CP_PATH_OWNER)] = echo
+    obp.on("POST", f"/obp/v5.1.0{ACCT}/views/{AGENT_VIEW_ID}/counterparties/cp-new/limits", 201, {"ok": True})
+    m = mandate()
+    bank.bind_mandate(m)
+    text = json.dumps(bank.binding_calls(m.id))
+    for secret in ("tok-alice", "pw-owner", "pw-agent", '"ck"', "consumer_key", "DirectLogin", "Authorization",
+                   '"token"', "password\""):
+        assert secret not in text, secret
+    assert "[redacted]" in text and '"ok": "kept"' in text
+
+
+def test_scrub_drops_secret_keys_and_redacts_known_values() -> None:
+    from leash.bank.obp import scrub
+    out = scrub({"a": "the pw-owner here", "Token": "t", "x": [{"consumer_key": "c"}], "n": 1}, ("pw-owner",))
+    assert out == {"a": "the [redacted] here", "x": [{}], "n": 1}

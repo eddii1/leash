@@ -133,6 +133,24 @@ For each payee:
      Every cap is checked with `>=` against (sum of past COMPLETED + this amount), in this order:
      single, monthly, monthly count, yearly, yearly count, total, count (`LocalMappedConnectorInternal.scala:1252-1274`).
 
+**What approval shows of the binding** (`BankAdapter.binding_calls(mandate_id)`, the approve response's
+`bank.obp`): the calls in order, each `{step, method, path, request, response, status, mode, source}`:
+
+1. `"Create the payee (counterparty): <name>"`: the POST above, its exact body and OBP's answer.
+2. `"Set the limits: <name>, on view _leash_agent"`: the limits POST, body and answer.
+3. `"The agent's restricted access (view)"`: `request` is the definition `obp_setup.py` creates the view with
+   (`obp.agent_view_definition()`), `response`/`status` null, `source: "as created by obp_setup.py"`: the owner
+   cannot read a custom view back (`ensure_agent_view`, checked live 2026-12-05).
+
+Live (`mode: "live"`, `source: "OBP answer"`) these are the bodies sent and received. The simulator
+(`mode: "sim"`, `source: "OBP simulator"`) returns the same request bodies and OBP-shaped answers. No
+credential ever appears: `obp.scrub` drops any key naming a token, password, consumer key, DirectLogin or
+Authorization header, and replaces the passwords, the consumer key and the session tokens wherever they
+occur (`tests/test_obp.py::test_binding_calls_carry_no_credential`). Next to it, `bank.rules` says where each
+rule came from: payee name and limits "your words" (count and expiry "Leash default" when the sentence did
+not state them), payee IBAN "Stripe" (or the bank's merchant directory with Stripe off), enforced by
+"your bank (OBP)".
+
 ### pay_as_agent (agent token)
 
 - IBAN (spaces removed, upper case) matches a mandate payee:

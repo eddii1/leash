@@ -354,10 +354,7 @@ def approve(mid: str, scenario: str | None = None, body: ApproveIn | None = None
     decisions = [{"slug": it["slug"], "name": it["name"], "tier": (it.get("your_history") or {}).get("tier"),
                   "decision": _decision(it), "iban": (m.stripe or {}).get("merchants", {}).get(it["slug"], {}).get("iban"),
                   "simulated": bool(it.get("simulated"))} for it in items if it.get("slug")]
-    bank = {"mode": BANK.mode,
-            "counterparties": [{"name": p.name, "iban": p.iban, "counterparty_id": p.counterparty_id} for p in m.payees],
-            "limits": {"per_payment": f"{m.max_per_payment:.2f}", "total": f"{m.max_total:.2f}", "payments": m.max_payments},
-            "view": AGENT_VIEW_ID}
+    bank = _bank_binding(m)
     LOGS[mid].append("mandate.approved", by="user (simulated strong customer authentication)",
                      payees=[p.model_dump() for p in m.payees], stripe=stripe_info, merchants=decisions,
                      confirm_new=body.confirm_new, override_changed=body.override_changed, bank=bank)
@@ -365,6 +362,38 @@ def approve(mid: str, scenario: str | None = None, body: ApproveIn | None = None
         LOGS[mid].append(f"stripe.{ev['op']}", **{k: v for k, v in ev.items() if k != "type"})
     return {"mandate": m.model_dump(mode="json"), "bank_mode": BANK.mode, "balance": str(BANK.balance()),
             "stripe": stripe_info, "spt": spt_events, "merchants": decisions, "bank": bank}
+
+
+def _bank_binding(m: Mandate) -> dict:
+    """The approve response's `bank`: what the bank now holds for the mandate, where each rule came from
+    (`rules[].source`), and the calls that bound it (`obp`, without any credential; docs/obp.md)."""
+    stripe = STRIPE is not None and bool((m.stripe or {}).get("merchants"))
+    iban_source = "Stripe" if stripe else "your bank's merchant directory"
+    how = (EXTRACTIONS.get(m.id) or {}).get("how") or {}
+
+    def words_or_default(key: str) -> str:
+        return "your words" if str(how.get(key, "your words")).startswith("your words") else "Leash default"
+
+    rules = []
+    for p in m.payees:
+        rules += [{"rule": "Payee name", "value": p.name, "source": "your words"},
+                  {"rule": "Payee IBAN", "value": p.iban, "source": iban_source}]
+    rules += [
+        {"rule": "Max per payment", "value": f"{m.max_per_payment:.2f}", "currency": m.currency, "source": "your words"},
+        {"rule": "Max in total", "value": f"{m.max_total:.2f}", "currency": m.currency, "source": "your words"},
+        {"rule": "Number of payments", "value": m.max_payments, "source": words_or_default("payments")},
+        {"rule": "Valid until", "value": m.model_dump(mode="json")["expires_at"], "source": words_or_default("expiry")},
+        {"rule": "Enforced by", "value": f"OBP counterparty limits, paid through view {AGENT_VIEW_ID}",
+         "source": "your bank (OBP)"},
+    ]
+    return {"mode": BANK.mode,
+            "counterparties": [{"name": p.name, "iban": p.iban, "counterparty_id": p.counterparty_id,
+                                "name_source": "your words", "iban_source": iban_source} for p in m.payees],
+            "limits": {"per_payment": f"{m.max_per_payment:.2f}", "total": f"{m.max_total:.2f}",
+                       "payments": m.max_payments, "source": "your words", "enforced_by": "your bank (OBP)"},
+            "view": AGENT_VIEW_ID,
+            "rules": rules,
+            "obp": BANK.binding_calls(m.id)}
 
 
 def _stripe_info(m: Mandate) -> list[dict]:

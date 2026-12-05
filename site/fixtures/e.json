@@ -25,13 +25,167 @@
   "max_total": "24",
   "max_payments": 1,
   "currency": "EUR",
-  "expires_at": "2026-12-05T10:42:12.681149Z",
+  "expires_at": "2026-12-05T11:22:56.726573Z",
   "approved_at": null,
   "plain_words": "Pay only Bottega Rossi, at most \u20ac24.00 in one payment. Valid for 30 minutes. By card only: Leash gives the agent a Stripe card token that only Bottega Rossi can charge.",
   "spent": "0",
   "payments_made": 0,
   "stripe": null,
-  "card": true
+  "card": true,
+  "verification": null
+ },
+ "extraction": {
+  "merchants": [
+   {
+    "slug": "bottega-rossi",
+    "name": "Bottega Rossi",
+    "named_as": "Bottega Rossi",
+    "matched": "named"
+   }
+  ],
+  "product": "Lamy Safari fountain pen, charcoal",
+  "price_cap": "24.00",
+  "per_payment": "24.00",
+  "payments": 1,
+  "expires_at": "2026-12-05T11:22:56.726573Z",
+  "expires_in_minutes": 30,
+  "how": {},
+  "method": "card",
+  "unknown_merchants": []
+ },
+ "verify": {
+  "merchants": [
+   {
+    "slug": "bottega-rossi",
+    "name": "Bottega Rossi",
+    "named_as": "Bottega Rossi",
+    "matched": "named",
+    "your_history": {
+     "tier": "KNOWN",
+     "payments": 3,
+     "first": "2026-12-05T10:53:05+00:00",
+     "last": "2026-12-05T10:53:07+00:00",
+     "total": "72.00",
+     "last_iban": "IE97IRBB93175800000001",
+     "ibans": [
+      "IE97IRBB93175800000001"
+     ],
+     "unrecorded": 0,
+     "summary": "You have paid Bottega Rossi 3 times since 5 Dec (\u20ac72.00), always to IE..0001.",
+     "error": null
+    },
+    "stripe": {
+     "customer": "cus_p3FhJW0aR57XhT",
+     "iban": "IE97IRBB93175800000001",
+     "account_holder_name": "Bottega Rossi",
+     "bic": "IRBBIE12XXX",
+     "dashboard_url": null,
+     "live": false,
+     "summary": "Stripe says Bottega Rossi is paid at IE..0001."
+    },
+    "merchant_record": {
+     "label": "Merchant record at Stripe (demo account)",
+     "since": "2026-12-05T10:53:05+00:00",
+     "payments": 3,
+     "payers": 1,
+     "summary": "Stripe has 3 succeeded payments to Bottega Rossi in this account since 5 Dec, from 1 payer."
+    },
+    "needs_confirmation": false,
+    "hold_reason": null,
+    "candidates": [],
+    "simulated": null
+   }
+  ],
+  "can_approve": true,
+  "stripe_mode": "sim",
+  "mandate": {
+   "id": "m-legit-card",
+   "sentence": "Get me the charcoal Lamy Safari fountain pen from Bottega Rossi, pay by card, max 24 euros.",
+   "merchant_slugs": [
+    "bottega-rossi"
+   ],
+   "payees": [
+    {
+     "name": "Bottega Rossi",
+     "iban": "IE97IRBB93175800000001",
+     "counterparty_id": null
+    }
+   ],
+   "items": [
+    "Lamy Safari fountain pen, charcoal"
+   ],
+   "max_per_payment": "24",
+   "max_total": "24",
+   "max_payments": 1,
+   "currency": "EUR",
+   "expires_at": "2026-12-05T11:22:56.726573Z",
+   "approved_at": null,
+   "plain_words": "Pay only Bottega Rossi, at most \u20ac24.00 in one payment. Valid for 30 minutes. By card only: Leash gives the agent a Stripe card token that only Bottega Rossi can charge.",
+   "spent": "0",
+   "payments_made": 0,
+   "stripe": {
+    "mode": "sim",
+    "merchants": {
+     "bottega-rossi": {
+      "merchant_name": "Bottega Rossi",
+      "customer": "cus_p3FhJW0aR57XhT",
+      "iban": "IE97IRBB93175800000001",
+      "account_holder_name": "Bottega Rossi",
+      "bic": "IRBBIE12XXX",
+      "directory_iban": "IT38O0306901600100000004817",
+      "dashboard_url": null
+     }
+    }
+   },
+   "card": true,
+   "verification": {
+    "at": "2026-12-05T10:52:56.729582+00:00",
+    "mode": "sim",
+    "merchants": [
+     {
+      "slug": "bottega-rossi",
+      "name": "Bottega Rossi",
+      "named_as": "Bottega Rossi",
+      "matched": "named",
+      "your_history": {
+       "tier": "KNOWN",
+       "payments": 3,
+       "first": "2026-12-05T10:53:05+00:00",
+       "last": "2026-12-05T10:53:07+00:00",
+       "total": "72.00",
+       "last_iban": "IE97IRBB93175800000001",
+       "ibans": [
+        "IE97IRBB93175800000001"
+       ],
+       "unrecorded": 0,
+       "summary": "You have paid Bottega Rossi 3 times since 5 Dec (\u20ac72.00), always to IE..0001.",
+       "error": null
+      },
+      "stripe": {
+       "customer": "cus_p3FhJW0aR57XhT",
+       "iban": "IE97IRBB93175800000001",
+       "account_holder_name": "Bottega Rossi",
+       "bic": "IRBBIE12XXX",
+       "dashboard_url": null,
+       "live": false,
+       "summary": "Stripe says Bottega Rossi is paid at IE..0001."
+      },
+      "merchant_record": {
+       "label": "Merchant record at Stripe (demo account)",
+       "since": "2026-12-05T10:53:05+00:00",
+       "payments": 3,
+       "payers": 1,
+       "summary": "Stripe has 3 succeeded payments to Bottega Rossi in this account since 5 Dec, from 1 payer."
+      },
+      "needs_confirmation": false,
+      "hold_reason": null,
+      "candidates": [],
+      "simulated": null
+     }
+    ],
+    "can_approve": true
+   }
+  }
  },
  "approve": {
   "mandate": {
@@ -43,7 +197,7 @@
    "payees": [
     {
      "name": "Bottega Rossi",
-     "iban": "IT38O0306901600100000004817",
+     "iban": "IE97IRBB93175800000001",
      "counterparty_id": "cp-0001"
     }
    ],
@@ -54,8 +208,8 @@
    "max_total": "24",
    "max_payments": 1,
    "currency": "EUR",
-   "expires_at": "2026-12-05T10:42:12.681149Z",
-   "approved_at": "2026-12-05T10:12:12.683509Z",
+   "expires_at": "2026-12-05T11:22:56.726573Z",
+   "approved_at": "2026-12-05T10:52:56.731720Z",
    "plain_words": "Pay only Bottega Rossi, at most \u20ac24.00 in one payment. Valid for 30 minutes. By card only: Leash gives the agent a Stripe card token that only Bottega Rossi can charge.",
    "spent": "0",
    "payments_made": 0,
@@ -66,7 +220,7 @@
      "bottega-rossi": {
       "merchant_name": "Bottega Rossi",
       "currency": "EUR",
-      "expires_at": "2026-12-05T10:42:12.681149+00:00",
+      "expires_at": "2026-12-05T11:22:56.726573+00:00",
       "live": false,
       "tokens": [
        {
@@ -78,7 +232,54 @@
      }
     }
    },
-   "card": true
+   "card": true,
+   "verification": {
+    "at": "2026-12-05T10:52:56.729582+00:00",
+    "mode": "sim",
+    "merchants": [
+     {
+      "slug": "bottega-rossi",
+      "name": "Bottega Rossi",
+      "named_as": "Bottega Rossi",
+      "matched": "named",
+      "your_history": {
+       "tier": "KNOWN",
+       "payments": 3,
+       "first": "2026-12-05T10:53:05+00:00",
+       "last": "2026-12-05T10:53:07+00:00",
+       "total": "72.00",
+       "last_iban": "IE97IRBB93175800000001",
+       "ibans": [
+        "IE97IRBB93175800000001"
+       ],
+       "unrecorded": 0,
+       "summary": "You have paid Bottega Rossi 3 times since 5 Dec (\u20ac72.00), always to IE..0001.",
+       "error": null
+      },
+      "stripe": {
+       "customer": "cus_p3FhJW0aR57XhT",
+       "iban": "IE97IRBB93175800000001",
+       "account_holder_name": "Bottega Rossi",
+       "bic": "IRBBIE12XXX",
+       "dashboard_url": null,
+       "live": false,
+       "summary": "Stripe says Bottega Rossi is paid at IE..0001."
+      },
+      "merchant_record": {
+       "label": "Merchant record at Stripe (demo account)",
+       "since": "2026-12-05T10:53:05+00:00",
+       "payments": 3,
+       "payers": 1,
+       "summary": "Stripe has 3 succeeded payments to Bottega Rossi in this account since 5 Dec, from 1 payer."
+      },
+      "needs_confirmation": false,
+      "hold_reason": null,
+      "candidates": [],
+      "simulated": null
+     }
+    ],
+    "can_approve": true
+   }
   },
   "bank_mode": "sim",
   "balance": "500.00",
@@ -95,7 +296,7 @@
     "merchant_name": "Bottega Rossi",
     "iban": "",
     "reference": "",
-    "summary": "Stripe token spt_fake000009: only Bottega Rossi can charge it, once, up to 24.00 EUR, until 11:42 on 05 Dec.",
+    "summary": "Stripe token spt_fake000009: only Bottega Rossi can charge it, once, up to 24.00 EUR, until 12:22 on 05 Dec.",
     "dashboard_url": null,
     "live": false,
     "rail": "card",
@@ -108,10 +309,179 @@
     "stand_in": false,
     "bound_to": "bottega-rossi",
     "bound_to_name": "Bottega Rossi",
-    "expires_at": "2026-12-05T10:42:12.681149+00:00",
+    "expires_at": "2026-12-05T11:22:56.726573+00:00",
     "max_amount": "24.00"
    }
-  ]
+  ],
+  "merchants": [
+   {
+    "slug": "bottega-rossi",
+    "name": "Bottega Rossi",
+    "tier": "KNOWN",
+    "decision": "approved",
+    "iban": null,
+    "simulated": false
+   }
+  ],
+  "bank": {
+   "mode": "sim",
+   "counterparties": [
+    {
+     "name": "Bottega Rossi",
+     "iban": "IE97IRBB93175800000001",
+     "counterparty_id": "cp-0001",
+     "name_source": "your words",
+     "iban_source": "your bank's merchant directory"
+    }
+   ],
+   "limits": {
+    "per_payment": "24.00",
+    "total": "24.00",
+    "payments": 1,
+    "source": "your words",
+    "enforced_by": "your bank (OBP)"
+   },
+   "view": "_leash_agent",
+   "rules": [
+    {
+     "rule": "Payee name",
+     "value": "Bottega Rossi",
+     "source": "your words"
+    },
+    {
+     "rule": "Payee IBAN",
+     "value": "IE97IRBB93175800000001",
+     "source": "your bank's merchant directory"
+    },
+    {
+     "rule": "Max per payment",
+     "value": "24.00",
+     "currency": "EUR",
+     "source": "your words"
+    },
+    {
+     "rule": "Max in total",
+     "value": "24.00",
+     "currency": "EUR",
+     "source": "your words"
+    },
+    {
+     "rule": "Number of payments",
+     "value": 1,
+     "source": "your words"
+    },
+    {
+     "rule": "Valid until",
+     "value": "2026-12-05T11:22:56.726573Z",
+     "source": "your words"
+    },
+    {
+     "rule": "Enforced by",
+     "value": "OBP counterparty limits, paid through view _leash_agent",
+     "source": "your bank (OBP)"
+    }
+   ],
+   "obp": [
+    {
+     "step": "Create the payee (counterparty): Bottega Rossi",
+     "method": "POST",
+     "path": "/obp/v4.0.0/banks/leash-sim-bank/accounts/leash-demo-account/owner/counterparties",
+     "request": {
+      "name": "Bottega Rossi #748663",
+      "description": "Leash mandate m-legit-card",
+      "currency": "EUR",
+      "other_account_routing_scheme": "EXTERNAL_IBAN",
+      "other_account_routing_address": "IE97IRBB93175800000001",
+      "other_account_secondary_routing_scheme": "IBAN",
+      "other_account_secondary_routing_address": "IE97IRBB93175800000001",
+      "other_bank_routing_scheme": "",
+      "other_bank_routing_address": "",
+      "other_branch_routing_scheme": "",
+      "other_branch_routing_address": "",
+      "is_beneficiary": true,
+      "bespoke": []
+     },
+     "response": {
+      "counterparty_id": "cp-0001",
+      "name": "Bottega Rossi #748663",
+      "description": "Leash mandate m-legit-card",
+      "currency": "EUR",
+      "created_by_user_id": "sim-owner",
+      "this_bank_id": "leash-sim-bank",
+      "this_account_id": "leash-demo-account",
+      "this_view_id": "owner",
+      "other_account_routing_scheme": "EXTERNAL_IBAN",
+      "other_account_routing_address": "IE97IRBB93175800000001",
+      "other_account_secondary_routing_scheme": "IBAN",
+      "other_account_secondary_routing_address": "IE97IRBB93175800000001",
+      "other_bank_routing_scheme": "",
+      "other_bank_routing_address": "",
+      "other_branch_routing_scheme": "",
+      "other_branch_routing_address": "",
+      "is_beneficiary": true,
+      "bespoke": []
+     },
+     "status": 201,
+     "mode": "sim",
+     "source": "OBP simulator"
+    },
+    {
+     "step": "Set the limits: Bottega Rossi, on view _leash_agent",
+     "method": "POST",
+     "path": "/obp/v5.1.0/banks/leash-sim-bank/accounts/leash-demo-account/views/_leash_agent/counterparties/cp-0001/limits",
+     "request": {
+      "currency": "EUR",
+      "max_single_amount": "24.00",
+      "max_monthly_amount": "24.00",
+      "max_number_of_monthly_transactions": 1,
+      "max_yearly_amount": "24.00",
+      "max_number_of_yearly_transactions": 1,
+      "max_total_amount": "24.00",
+      "max_number_of_transactions": 1
+     },
+     "response": {
+      "counterparty_limit_id": "lim-cp-0001",
+      "bank_id": "leash-sim-bank",
+      "account_id": "leash-demo-account",
+      "view_id": "_leash_agent",
+      "counterparty_id": "cp-0001",
+      "currency": "EUR",
+      "max_single_amount": "24.00",
+      "max_monthly_amount": "24.00",
+      "max_number_of_monthly_transactions": 1,
+      "max_yearly_amount": "24.00",
+      "max_number_of_yearly_transactions": 1,
+      "max_total_amount": "24.00",
+      "max_number_of_transactions": 1
+     },
+     "status": 201,
+     "mode": "sim",
+     "source": "OBP simulator"
+    },
+    {
+     "step": "The agent's restricted access (view)",
+     "method": "POST",
+     "path": "/obp/v5.1.0/banks/leash-sim-bank/accounts/leash-demo-account/views/ManageCustomViews/target-views",
+     "request": {
+      "name": "_leash_agent",
+      "description": "Leash executor: pays mandate counterparties only",
+      "metadata_view": "_leash_agent",
+      "is_public": false,
+      "which_alias_to_use": "",
+      "hide_metadata_if_alias_used": false,
+      "allowed_permissions": [
+       "can_add_transaction_request_to_any_account",
+       "can_see_bank_account_balance"
+      ]
+     },
+     "response": null,
+     "status": null,
+     "mode": "sim",
+     "source": "as created by obp_setup.py",
+     "note": "The simulator enforces the same view: the agent cannot add a payee (OBP-30022)."
+    }
+   ]
+  }
  },
  "events": [
   {
@@ -142,7 +512,7 @@
    "merchant_name": "Bottega Rossi",
    "iban": "",
    "reference": "",
-   "summary": "Stripe token spt_fake000009: only Bottega Rossi can charge it, once, up to 24.00 EUR, until 11:42 on 05 Dec.",
+   "summary": "Stripe token spt_fake000009: only Bottega Rossi can charge it, once, up to 24.00 EUR, until 12:22 on 05 Dec.",
    "dashboard_url": null,
    "live": false,
    "rail": "card",
@@ -155,7 +525,7 @@
    "stand_in": false,
    "bound_to": "bottega-rossi",
    "bound_to_name": "Bottega Rossi",
-   "expires_at": "2026-12-05T10:42:12.681149+00:00",
+   "expires_at": "2026-12-05T11:22:56.726573+00:00",
    "max_amount": "24.00"
   },
   {
@@ -230,8 +600,8 @@
      {
       "name": "expiry",
       "ok": true,
-      "expected": "before 11:42",
-      "actual": "11:12"
+      "expected": "before 12:22",
+      "actual": "11:52"
      },
      {
       "name": "payee",
@@ -331,7 +701,7 @@
    "stand_in": false,
    "bound_to": "bottega-rossi",
    "bound_to_name": "Bottega Rossi",
-   "expires_at": "2026-12-05T10:42:12.681149+00:00",
+   "expires_at": "2026-12-05T11:22:56.726573+00:00",
    "max_amount": "24.00",
    "seller": "bottega-rossi",
    "seller_name": "Bottega Rossi"
@@ -352,10 +722,10 @@
    "mandate_spent": "24.00",
    "mandate_payments": 1,
    "receipt": {
-    "head": "008cda89b4101f821b0da4661dfa469598427ddbf000fe0e66b2f803db3be74e",
-    "signature": "93ace94c75a29e33c0729a1174844c1c9a45afaba258ad3a1d3a47e6c6efec81",
+    "head": "c34fcf974ef1ee7c0c80c4b77428ea50b1c3cf686f062847e1d946baa326a592",
+    "signature": "46352eabfcc85a746ab255fa5e76bd5960246318a4cf3a420a48e5962636ac9a",
     "verified": true,
-    "events": 12,
+    "events": 13,
     "link": null
    }
   }

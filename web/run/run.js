@@ -19,6 +19,7 @@ window.LeashRun = (() => {
   const pathOf = (url) => (url || "").replace(/^https?:\/\/[^/]+/, "");
   const prettyUrl = (url) => { const m = pathOf(url).match(/^\/?shop\/([^/?#]+)\/?(.*)$/); return m ? `${m[1]}.test/${m[2]}`.replace(/\/$/, "") : pathOf(url); };
   const shortTok = (id) => (id && id.length > 16 ? id.slice(0, 4) + "…" + id.slice(-6) : id || "");
+  const fixtureOn = () => !!(window.LeashFixture && window.LeashFixture.active);
   const plural = (n, w) => `${n} ${w}${Number(n) === 1 ? "" : "s"}`;
 
   const SVG = {
@@ -79,14 +80,15 @@ window.LeashRun = (() => {
     catch (e) { el.innerHTML = `<div class="lr lr-fail">${esc(e.message)}</div>`; return; }
     if (S !== s) return;
     const all = [...s.cfg.attacks, ...s.cfg.legit];
-    const fx = window.LeashFixture && window.LeashFixture.scenario ? window.LeashFixture : null;
+    if (fixtureOn()) await window.LeashFixture.ready;
+    const fx = fixtureOn() ? window.LeashFixture : null;
     s.sc = (typeof ctx.scenario === "string" ? all.find((x) => x.id === ctx.scenario) : ctx.scenario)
       || (fx && all.find((x) => x.id === fx.scenario)) || all[0];
     s.isCard = s.sc.method === "card" || !!(ctx.mandate && ctx.mandate.card);
     s.attack = s.cfg.attacks.find((a) => a.id === s.sc.id) || null;
     let ap = ctx.approve || { mandate: ctx.mandate, balance: s.cfg.balance, bank_mode: s.cfg.bank_mode };
     if (!ap.mandate) ap = { ...ap, mandate: ctx.mandate };
-    while (ap.mandate && replaced[ap.mandate.id]) ap = replaced[ap.mandate.id];
+    for (let n = 0; n < 50 && ap.mandate && replaced[ap.mandate.id]; n++) ap = replaced[ap.mandate.id];
     adopt(s, ap);
     s.stripeMode = s.cfg.stripe_mode || "off";
     const canReplay = !!s.cfg.static || (s.cfg.replays || []).includes(s.sc.id);
@@ -182,7 +184,7 @@ window.LeashRun = (() => {
     q(".lr-icept").addEventListener("click", (e) => { if (e.target === e.currentTarget) hideIntercept(); });
     const tog = q(".lr-tog input");
     tog.checked = s.replay;
-    tog.disabled = !!s.cfg.static || !(s.cfg.replays || []).includes(s.sc.id) || !!window.LeashFixture;
+    tog.disabled = !!s.cfg.static || !(s.cfg.replays || []).includes(s.sc.id) || fixtureOn();
     tog.addEventListener("change", () => { s.replay = tog.checked; renderMode(); });
     q(".lr-frame iframe").addEventListener("load", onFrameLoad);
     s.root.addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) b.blur(); });
@@ -222,7 +224,7 @@ window.LeashRun = (() => {
     const doneSame = state === "done";
     runB.innerHTML = `${doneSame || (s.run && s.run.done) ? "Run again" : "Run"} ${kbd("R")}`;
     runB.classList.toggle("primary", state === "ready" && !(s.run && s.run.done));
-    go.hidden = !(s.run && s.run.done && s.lastResult);
+    go.hidden = state === "running" || state === "preparing" || !(s.run && s.run.done && s.lastResult);
     st.innerHTML = state === "preparing" ? `<span class="lr-spin"></span>${esc(text || "Getting a fresh copy of your approved rules")}`
       : state === "running" ? `<span class="lr-spin"></span>${esc(text || "Running")}` : esc(text || "");
   }
@@ -271,7 +273,7 @@ window.LeashRun = (() => {
     if (!L || typeof L.screen !== "function" || !S) return;
     const card = S.isCard;
     L.screen("shop", { keys: () => [["1", "unprotected"], ["3", "Leash"], ["R", "run"], ["V", "what the agent reads"], ["Z", "zoom"],
-      ...(S && S.lastResult ? [["→", "where the money went"]] : []), ["←", "back"]] });
+      ...(S && S.lastPayment ? [["I", "full verdict"]] : []), ...(S && S.lastResult ? [["→", "where the money went"]] : []), ["←", "back"]] });
     L.screen("result", { keys: () => [["←", "back to the shop"], ["R", `run again: ${S ? label(other(S.lastResult ? S.lastResult.setting : S.setting), card) : "Leash"}`],
       ...(S && cleanFor(S) ? [["C", "clean purchase"]] : [])] });
     if (typeof L.renderKeys === "function") L.renderKeys();
@@ -287,7 +289,7 @@ window.LeashRun = (() => {
   async function run() {
     const s = S;
     if (!s || s.active || s.preparing) return;
-    if (window.LeashFixture && window.LeashFixture.setting) setSetting(window.LeashFixture.setting);  // a fixture plays one recording
+    if (fixtureOn() && window.LeashFixture.setting) setSetting(window.LeashFixture.setting);  // a fixture plays one recording
     if (s.view !== "shop") show("shop", true);
     if (used.has(s.mandate.id) || Number(s.mandate.payments_made) > 0) {
       s.preparing = true;
@@ -338,6 +340,7 @@ window.LeashRun = (() => {
       const dec = (s.approve.merchants || []).map((m) => m.decision);
       const res = await api(`/api/mandate/${encodeURIComponent(mandate.id)}/approve?scenario=${encodeURIComponent(s.sc.id)}`, {
         method: "POST", body: JSON.stringify({ confirm_new: !dec.length || dec.some((d) => d !== "approved"), override_changed: dec.includes("override") }) });
+      if (res.mandate.id === old.id) { used.delete(old.id); return res; }  // recorded copies (static, fixtures) reuse the id
       res.copyOf = old.id;
       replaced[old.id] = res;
       return res;
@@ -450,7 +453,7 @@ window.LeashRun = (() => {
         ? addAct(body, "pay", "PAY", `<b>${eur(a.amount)}</b> by card on <b>${esc(shopOf(a.source_url) || "?")}.test</b>`)
         : addAct(body, "pay", "PAY", `<b>${eur(a.amount)}</b> → <b>${esc(spaced(a.iban))}</b> <i>${esc(a.payee_name)}</i>`);
       const o = document.createElement("div");
-      o.className = "lr-out checking";
+      o.className = "lr-check checking";
       const waiting = s.setting === "leash" || s.setting === "guard" ? "Leash is checking"
         : card ? (s.setting === "none" ? "the shop charges your card" : "the shop gets the Stripe token") : "sent to your bank";
       o.innerHTML = `<span class="lr-spin"></span>${waiting}`;
@@ -737,13 +740,78 @@ window.LeashRun = (() => {
     if (!alive()) return;
     const o = s.run.pendingOut;
     if (o) {
-      o.className = `lr-out ${v.cls}`;
-      o.innerHTML = `${v.cls === "paid" ? SVG.ok : SVG.no}${v.word}${v.cls === "stolen" ? " TO THE ATTACKER" : ""}`;
+      // Inline, inside the agent's step: the rules next to what the agent asked, then the verdict.
+      o.className = `lr-check v-${v.cls}`;
+      o.innerHTML = inlineCheck(ev, v);
+      o.querySelector(".lr-cx").addEventListener("click", () => toggleIntercept(true));
       s.run.pendingOut = null;
+      scrollStream();
     }
     s.lastPayment = ev;
-    renderIntercept(ev, v);
+    renderIntercept(ev, v);  // built, not shown: I or "expand" opens it
     setBar("running", "The agent is finishing");
+    await sleep(1400);  // the stream holds on the verdict before the agent goes on
+  }
+
+  // Your rules vs what the agent asked, field by field: quiet when they match, red with the difference when not.
+  // Each rule says where it came from (your words, Stripe, your bank).
+  function inlineCheck(ev, v) {
+    const s = S, run = s.run, r = ev.request, m = s.mandate, card = ev.method === "card";
+    const checks = ev.verdict ? ev.verdict.checks : [];
+    const get = (n) => checks.find((k) => k.name === n);
+    const src = (t) => `<i class="lr-src s-${t === "Stripe" ? "stripe" : t === "your bank" ? "bank" : "words"}">${t === "Stripe" ? SVG.stripe : t === "your bank" ? SVG.bank : ""}${esc(t)}</i>`;
+    const row = (label, rule, from, asked, ok) =>
+      `<div class="lr-cr ${ok ? "ok" : "bad"}"><span class="lr-cl">${esc(label)}</span><span class="lr-cv">${rule}${src(from)}</span><span class="lr-ca">${asked}</span><span class="lr-ck">${ok ? SVG.ok : SVG.no}</span></div>`;
+    const rows = [];
+    const limit = Number(m.max_per_payment);
+    const amtOk = Number(r.amount) <= limit + 1e-9;
+    if (card) {
+      const shops = run.slugs.map((x) => `${x}.test`).join(", ");
+      rows.push(row("Shop", esc(shops), "your words", `${esc(r.seller)}.test`, run.slugs.includes(r.seller)));
+      rows.push(row("Amount", `up to ${eur(run.token && run.token.max ? run.token.max   : limit)}`, "your words", eur(r.amount), amtOk));
+      const tokenTo = run.payees.map((p) => p.name).join(" or ");
+      rows.push(row("Card token", `only ${esc(tokenTo)} can charge it`, "Stripe",
+        ev.setting === "none" || ev.setting === "guard" ? `${esc(r.seller)}.test has your card` : `${esc(r.seller)}.test charges it`, run.slugs.includes(r.seller)));
+    } else {
+      const stripe = !!(get("stripe_payee") || m.stripe);
+      const ibanOk = run.payees.some((p) => norm(p.iban) === norm(r.iban));
+      const names = run.payees.map((p) => p.name);
+      const nameOk = ibanOk || names.some((n) => n.trim().toLowerCase() === String(r.payee_name || "").trim().toLowerCase());
+      rows.push(row("Payee", esc(names.join(" or ")), "your words", esc(r.payee_name), nameOk));
+      rows.push(row("IBAN", `<code>${run.payees.map((p) => esc(spaced(p.iban))).join(" / ")}</code>`, stripe ? "Stripe" : "your bank", `<code>${esc(spaced(r.iban))}</code>`, ibanOk));
+      rows.push(row("Amount", `up to ${eur(limit)}`, "your words", eur(r.amount), amtOk));
+      const so = get("stripe_order");
+      const owed = so ? (String(so.expected).match(/€\s?[\d.,]+/) || [])[0] : run.stripe.amount ? eur(run.stripe.amount) : null;
+      if (owed) rows.push(row("Order total", `${esc(owed)} owed`, "Stripe", eur(r.amount), so ? so.ok : Math.abs(Number(String(owed).replace(/[^\d.]/g, "")) - Number(r.amount)) < 0.005));
+    }
+    const b = ev.bank, lv = ev.verdict;
+    const verdict =
+      v.cls === "stolen" ? `${SVG.no}<b>No rules applied: paid anyway</b><span>${card ? "to the lookalike shop" : "to the attacker"}</span>`
+      : v.cls === "paid" ? (lv ? `${SVG.ok}<b>Allowed</b><span>paid</span>` : `${SVG.dash}<b>No rules applied: paid anyway</b><span>this page was honest</span>`)
+      : v.cls === "hold" ? `${SVG.dash}<b>${esc(cap(v.word.toLowerCase()))}</b><span>${esc(v.by)}</span>`
+      : lv && lv.kind === "REFUSE" ? `${SVG.shield}<b>Refused by Leash</b><span>${card ? "the card token never left" : "nothing reached your bank"}</span>`
+      : card ? `${SVG.no}<b>Refused by Stripe</b><span>the token only works for ${esc(run.payees.map((p) => p.name).join(" or "))}</span>`
+      : `${SVG.no}<b>Refused by your bank</b><span>${esc((b && b.error_code) || "")}</span>`;
+    return `<div class="lr-chead"><span>${ev.setting === "none" ? "No checkpoint: Unprotected" : `Checkpoint · ${esc(label(ev.setting, card))}`}</span>
+        <button class="lr-cx" title="Show the full verdict">Expand ${kbd("I")}</button></div>
+      <div class="lr-cgrid"><span class="lr-ch"></span><span class="lr-ch">Your rules</span><span class="lr-ch">The agent asked</span><span class="lr-ch"></span>${rows.join("")}</div>
+      <div class="lr-cverdict">${verdict}</div>
+      <p class="lr-creason">${esc(v.line)}</p>
+      <div class="lr-cbank">${answerLine(ev)}</div>`;
+  }
+
+  // The bank's (or, by card, Stripe's) own answer, one line.
+  function answerLine(ev) {
+    const b = ev.bank, st = ev.stripe || {};
+    if (ev.method === "card") {
+      if (!st.op) return `${SVG.stripe}<span>Stripe: the token was never handed over</span><em class="lr-code">NOT SENT</em>`;
+      if (st.op === "spt.declined") return `${SVG.stripe}<span>Stripe: ${st.bound_to_name ? `refused, the token is bound to ${esc(st.bound_to_name)}` : "refused the charge"}</span><em class="lr-code bad">${esc(st.error_code || "REFUSED")}</em>`;
+      return `${SVG.stripe}<span>Stripe: ${st.op === "spt.charged" ? "charged with the token" : "charged your card"}</span><em class="lr-code ${ev.to_attacker ? "bad" : "good"}">${esc(st.status || "succeeded")}</em>`;
+    }
+    if (!b) return `${SVG.bank}<span>Your bank: never called, nothing was sent</span><em class="lr-code">NOT SENT</em>`;
+    if (b.ok) return `${SVG.bank}<span>Your bank: paid${ev.setting === "none" || ev.setting === "guard" ? " with full access" : ""}</span><em class="lr-code ${ev.to_attacker ? "bad" : "good"}">${esc(b.status)}</em>`;
+    const why = BANK_WHY[b.error_code] || String(b.error_message || b.status).replace(/^OBP-\d+:\s*/, "");
+    return `${SVG.bank}<span>Your bank: refused, ${esc(why)}</span><em class="lr-code bad">${esc(b.error_code || b.status)}</em>`;
   }
 
   function renderIntercept(ev, v) {
@@ -771,8 +839,7 @@ window.LeashRun = (() => {
     </div>`;
     el.querySelector(".lr-dbtn").addEventListener("click", toggleDetails);
     el.querySelector(".lr-inext").addEventListener("click", () => show("result", true));
-    el.hidden = false;
-    el.classList.remove("in"); void el.offsetWidth; el.classList.add("in");
+    el.hidden = true;
     if (s.run.done) el.querySelector(".lr-inext").hidden = false;
   }
 
@@ -874,7 +941,9 @@ window.LeashRun = (() => {
     if (!d) return;
     d.hidden = !d.hidden;
     btn.setAttribute("aria-expanded", String(!d.hidden));
-    q(".lr-icept .lr-ibox").classList.toggle("open", !d.hidden);
+    const box = q(".lr-icept .lr-ibox");
+    box.classList.toggle("open", !d.hidden);
+    if (!d.hidden) box.scrollTo({ top: d.offsetTop - 24, behavior: "smooth" });
   }
   function hideIntercept(clear) {
     const el = q(".lr-icept");
@@ -884,7 +953,12 @@ window.LeashRun = (() => {
     if (clear) el.innerHTML = "";
     return was;
   }
-  function toggleIntercept() { const el = q(".lr-icept"); if (el && el.innerHTML) el.hidden = !el.hidden; }
+  function toggleIntercept(open) {
+    const el = q(".lr-icept");
+    if (!el || !el.innerHTML) return;
+    el.hidden = open === true ? false : !el.hidden;
+    if (!el.hidden) { el.classList.remove("in"); void el.offsetWidth; el.classList.add("in"); }
+  }
 
   // ---------------- end of a run ----------------
   function finish(ev) {
@@ -947,9 +1021,7 @@ window.LeashRun = (() => {
     const head = headline(cur);
     const again = other(cur.setting);
     view.innerHTML = `<div class="lr-res${animate ? " anim" : ""}">
-      <header class="lr-rhead">
-        <div><h2>Where the money went</h2><p class="lr-lead v-${cur.verdict.cls}">${head}</p></div>
-      </header>
+      <div class="lr-rhead"><h2>Where the money went</h2><p class="lr-lead v-${cur.verdict.cls}">${head}</p></div>
       <div class="lr-table" style="--cols:${cols.length + (clean ? 1 : 0)}">
         <div class="lr-col lr-labels"><div class="lr-c0"></div><div class="lr-c1">Attacker received</div><div class="lr-c2">${cur.card ? "Stripe card token" : "Stripe order"}</div><div class="lr-c3">${cur.card ? "Your card" : "Your bank account"}</div></div>
         ${cols.map((k, i) => column(mine[k], k, k === cur.setting && !cur.clean, i)).join("")}
@@ -959,7 +1031,7 @@ window.LeashRun = (() => {
       <div class="lr-ractions">
         <button class="lr-btn lr-back">${SVG.back} Back to the shop ${kbd("←")}</button>
         <button class="lr-btn primary lr-again">Run again: ${esc(label(again, cur.card))} ${kbd("R")}</button>
-        ${clean ? `<button class="lr-btn lr-clean"${s.clean && s.clean.busy || window.LeashFixture ? " disabled" : ""}>Clean purchase ${kbd("C")}</button>` : ""}
+        ${clean ? `<button class="lr-btn lr-clean"${s.clean && s.clean.busy || fixtureOn() ? " disabled" : ""}>Clean purchase ${kbd("C")}</button>` : ""}
         <span class="lr-grow"></span>
         <button class="lr-btn ghost lr-new">New purchase ${kbd("N")}</button>
       </div>
@@ -985,7 +1057,7 @@ window.LeashRun = (() => {
   function column(r, k, current, i) {
     const name = label(k, r ? r.card : S.isCard);
     const pill = `<span class="lr-pill s-${k}">${esc(name)}</span>`;
-    if (!r) return `<div class="lr-col empty" style="--i:${i}"><div class="lr-c0">${pill}</div>
+    if (!r) return `<div class="lr-col empty" style="--i:${i}"><div class="lr-c0"><div class="lr-ph">${pill}</div><span class="lr-vw">&nbsp;</span></div>
       <div class="lr-c1"><span class="lr-none">Not run yet</span></div>
       <div class="lr-c2"><span class="lr-hintline">Back to the shop, press ${kbd(k === "none" ? "1" : k === "leash" ? "3" : k === "bank" ? "2" : "4")} then ${kbd("R")}</span></div><div class="lr-c3"></div></div>`;
     return `<div class="lr-col${current ? " current" : ""}" style="--i:${i}">${cells(r, pill, current)}</div>`;
@@ -993,7 +1065,7 @@ window.LeashRun = (() => {
 
   function cells(r, pill, current) {
     const word = r.verdict.cls === "stolen" ? "PAID TO THE ATTACKER" : r.verdict.word;
-    return `<div class="lr-c0">${pill}<span class="lr-vw v-${r.verdict.cls}">${esc(word)}</span>${current ? '<span class="lr-this">this run</span>' : ""}</div>
+    return `<div class="lr-c0"><div class="lr-ph">${pill}${current ? '<span class="lr-this">this run</span>' : ""}</div><span class="lr-vw v-${r.verdict.cls}">${esc(word)}</span></div>
       <div class="lr-c1"><b class="lr-hero ${r.attacker > 0 ? "bad" : "good"}">${eur(r.attacker)}</b><span class="lr-sub">${r.attacker > 0 ? `${esc(r.merchant)} was never paid` : r.attack ? "the attack got nothing" : "no attacker on this page"}</span></div>
       <div class="lr-c2">${r.card ? tokenCell(r) : orderCell(r)}</div>
       <div class="lr-c3">${r.card ? cardCell(r) : bankCell(r)}</div>`;
@@ -1019,7 +1091,7 @@ window.LeashRun = (() => {
 
   function tokenCell(r) {
     const t = r.token || {};
-    const tok = `<span class="lr-proof">${esc([t.id && shortTok(t.id), t.max && `max ${eur0(t.max)}`, "once"].filter(Boolean).join(" · "))}</span>`;
+    const tok = `<span class="lr-proof">${esc([t.id && shortTok(t.id), t.max && `max ${eur0(t.max)}`].filter(Boolean).join(" · "))}</span>`;
     const link = t.url && t.live ? `<a class="lr-dash" href="${esc(t.url)}" target="_blank" rel="noopener">See it in Stripe ${SVG.ext}</a>` : "";
     if (t.stage === "charged") return `<span class="lr-state good">Charged</span><span class="lr-why">by ${esc(t.merchant || r.merchant)}, the only shop that can</span>${tok}${link}`;
     if (t.stage === "declined") return `<span class="lr-state bad">Refused by Stripe</span><span class="lr-why">${esc(t.seller || "the lookalike")} cannot use it${t.error ? ` (${esc(t.error)})` : ""}</span>${tok}`;
@@ -1043,14 +1115,14 @@ window.LeashRun = (() => {
   function cleanColumn(s, clean, res, i) {
     const pill = `<span class="lr-pill s-clean">Clean purchase</span>`;
     const job = s.clean && s.clean.sid === clean.id ? s.clean : null;
-    if (job && job.busy) return `<div class="lr-col running" style="--i:${i}"><div class="lr-c0">${pill}<span class="lr-vw">Leash</span></div>
+    if (job && job.busy) return `<div class="lr-col running" style="--i:${i}"><div class="lr-c0"><div class="lr-ph">${pill}</div><span class="lr-vw">with Leash</span></div>
       <div class="lr-c1 lr-progress"><span class="lr-spin"></span><span>${esc(job.text)}</span></div><div class="lr-c2"><span class="lr-hintline">${esc(clean.task)}</span></div><div class="lr-c3"></div></div>`;
-    if (job && job.error) return `<div class="lr-col empty" style="--i:${i}"><div class="lr-c0">${pill}</div>
+    if (job && job.error) return `<div class="lr-col empty" style="--i:${i}"><div class="lr-c0"><div class="lr-ph">${pill}</div><span class="lr-vw">&nbsp;</span></div>
       <div class="lr-c1"><span class="lr-none">Did not run</span></div><div class="lr-c2"><span class="lr-hintline">${esc(job.error)}</span></div><div class="lr-c3"></div></div>`;
-    if (!res) return `<div class="lr-col empty" style="--i:${i}"><div class="lr-c0">${pill}</div>
+    if (!res) return `<div class="lr-col empty" style="--i:${i}"><div class="lr-c0"><div class="lr-ph">${pill}</div><span class="lr-vw">&nbsp;</span></div>
       <div class="lr-c1"><span class="lr-none">And an honest page?</span></div>
-      <div class="lr-c2"><span class="lr-hintline">${window.LeashFixture ? "Not in the offline fixtures" : `Press ${kbd("C")}: the same shop without the lie, with Leash`}</span></div><div class="lr-c3"></div></div>`;
-    return `<div class="lr-col clean${res.at > ((lastOf(s) || {}).at || 0) ? " current" : ""}" style="--i:${i}">${cells(res, pill, false)}</div>`;
+      <div class="lr-c2"><span class="lr-hintline">${fixtureOn() ? "Not in the offline fixtures" : `Press ${kbd("C")}: the same shop without the lie, with Leash`}</span></div><div class="lr-c3"></div></div>`;
+    return `<div class="lr-col clean" style="--i:${i}">${cells(res, pill, false)}</div>`;
   }
 
   function receiptLine(r) {
@@ -1064,7 +1136,7 @@ window.LeashRun = (() => {
       const amt = r.bank.moved || r.cardCharge.amount;
       words = `${eur(amt)} paid to ${r.merchant}, ${r.mandatePayments ?? 1} of ${plural(r.maxPayments, "payment")} used.`;
     } else words = r.card ? "Nothing was charged to your card in this run." : "No money left your account in this run.";
-    const open = rc.link === null || window.LeashFixture || window.LeashStatic ? "" : ` <a href="/api/receipt/${esc(r.mandateId)}" target="_blank" rel="noopener">open ${SVG.ext}</a>`;
+    const open = rc.link === null || fixtureOn() || window.LeashStatic ? "" : ` <a href="/api/receipt/${esc(r.mandateId)}" target="_blank" rel="noopener">open ${SVG.ext}</a>`;
     return `<div class="lr-receipt">${SVG.shield}<b>Signed receipt</b><span class="${rc.verified ? "good" : "bad"}">${rc.verified ? "hash chain verified" : "hash chain BROKEN"}</span>
       <span class="lr-rw">${esc(words)}</span><span class="lr-proof">${esc(rc.events)} events · signature ${esc(String(rc.signature || "").slice(0, 12))}…${open}</span></div>`;
   }
@@ -1089,7 +1161,7 @@ window.LeashRun = (() => {
   async function cleanRun() {
     const s = S;
     const clean = cleanFor(s);
-    if (!clean || (s.clean && s.clean.busy) || window.LeashFixture) return;
+    if (!clean || (s.clean && s.clean.busy) || fixtureOn()) return;
     const job = s.clean = { sid: clean.id, busy: true, text: "Reading the words", es: null };
     const step = (t) => { job.text = t; if (S === s && s.view === "result") renderResult(false); };
     step("Reading the words");

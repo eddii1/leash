@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Leash - your agent can be fooled, your money can't</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="console">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-ok" viewBox="0 0 20 20"><circle cx="10" cy="10" r="10" fill="currentColor"/><path d="M5.6 10.4l2.9 2.9 5.9-6.2" fill="none" stroke="#0B0E13" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-no" viewBox="0 0 20 20"><circle cx="10" cy="10" r="10" fill="currentColor"/><path d="M6.5 6.5l7 7M13.5 6.5l-7 7" fill="none" stroke="#0B0E13" stroke-width="2.3" stroke-linecap="round"/></symbol>
+  <symbol id="i-wait" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8.6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-dasharray="3.2 3.6"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 16 16"><rect x="3" y="7" width="10" height="7.5" rx="1.6" fill="currentColor"/><path d="M5.2 7V5.2a2.8 2.8 0 015.6 0V7" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
+  <symbol id="i-bank" viewBox="0 0 16 16"><path d="M8 1.5l6.5 3.3v1.4h-13V4.8z M2.5 13h11v1.6h-11z M3.4 7.2h1.8v5H3.4z M7.1 7.2h1.8v5H7.1z M10.8 7.2h1.8v5h-1.8z" fill="currentColor"/></symbol>
+  <symbol id="i-stripe" viewBox="0 0 16 16"><rect width="16" height="16" rx="3.5" fill="#635BFF"/><path d="M7.4 6.3c0-.5.4-.7 1.1-.7.9 0 2 .3 2.9.8V3.8a7.7 7.7 0 00-2.9-.5c-2.4 0-4 1.2-4 3.3 0 3.2 4.4 2.7 4.4 4.1 0 .6-.5.8-1.2.8-1 0-2.3-.4-3.3-1v2.7c1.1.5 2.2.7 3.3.7 2.4 0 4.1-1.2 4.1-3.3 0-3.5-4.4-2.9-4.4-4.3z" fill="#fff"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 20 20"><path d="M10 1.5l7 2.7v5.3c0 4.3-2.9 7.6-7 9-4.1-1.4-7-4.7-7-9V4.2z" fill="currentColor"/></symbol>
+  <symbol id="i-ext" viewBox="0 0 16 16"><path d="M6 3H3.5A1.5 1.5 0 002 4.5v8A1.5 1.5 0 003.5 14h8a1.5 1.5 0 001.5-1.5V10M9 2h5v5M14 2L7.5 8.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</svg>
+
+<header class="top">
+  <div class="brand"><b>Leash<i>.</i></b><span>Your agent can be fooled. Your money can't.</span></div>
+  <span class="badge fixture" id="fixtureBadge" hidden></span>
+  <div class="spacer"></div>
+  <select id="scenario" title="Scenario"></select>
+  <div class="seg" id="setting" title="Protection: keys 1 to 4">
+    <button data-s="none">Unprotected</button>
+    <button data-s="leash" class="on">Leash</button>
+    <button class="more" data-more title="Other settings">&middot;&middot;&middot;</button>
+    <span class="extra"><button data-s="bank">Bank lock only</button><button data-s="guard">Guard only</button></span>
+  </div>
+  <span class="badge" id="bankBadge"><svg><use href="#i-bank"/></svg><span>OBP</span></span>
+  <span class="badge stripe" id="stripeBadge" hidden><svg><use href="#i-stripe"/></svg><span>Stripe</span></span>
+  <span class="badge" id="modelBadge">agent</span>
+</header>
+
+<main class="stage">
+  <!-- row 1: the deal and the money -->
+  <section class="card words">
+    <h2><span class="n">1</span>You say</h2>
+    <textarea id="sentence" spellcheck="false" rows="3"></textarea>
+    <div class="row">
+      <button class="btn primary" id="compileBtn">Create mandate <kbd>M</kbd></button>
+      <span class="hint" id="compileHint">Read by Leash before the agent opens any page.</span>
+    </div>
+  </section>
+
+  <section class="card mandate" id="mandate">
+    <h2><span class="n">2</span>Mandate<span class="spacer"></span><span class="state" id="mstate">not created</span></h2>
+    <div class="mempty" id="mempty">Your sentence becomes the only authority to pay. The agent cannot change it.</div>
+    <div class="terms" id="terms"></div>
+    <div class="mfoot" id="mfoot">
+      <button class="btn go" id="approveBtn">Approve <kbd>A</kbd></button>
+      <div class="bound" id="bound"></div>
+    </div>
+  </section>
+
+  <section class="card money" id="money">
+    <h2>Where the money went</h2>
+    <div class="mrow" id="mBank">
+      <div class="ml"><svg class="ico bank"><use href="#i-bank"/></svg><div><b>Your bank account</b><span id="bankMode">OBP</span></div></div>
+      <div class="mr"><b class="num" id="bal">€-</b><span id="balDelta"></span></div>
+    </div>
+    <div class="mrow" id="mStripe" hidden>
+      <div class="ml"><svg class="ico"><use href="#i-stripe"/></svg><div><b id="piTitle">Stripe order</b><span id="piId"></span></div></div>
+      <div class="mr"><div class="pipe" id="pipe"><i data-k="created">Created</i><i data-k="processing">Funded</i><i data-k="succeeded">Paid</i></div></div>
+    </div>
+    <div class="mrow thief" id="mThief">
+      <div class="ml"><svg class="ico"><use href="#i-no"/></svg><div><b>Attacker received</b><span id="thiefNote">nothing so far</span></div></div>
+      <div class="mr"><b class="num" id="thief">€0.00</b></div>
+    </div>
+  </section>
+
+  <!-- row 2: the shop, the agent, the checkpoint -->
+  <section class="card shop">
+    <div class="tabs" id="tabs">
+      <button data-v="see" class="on">What you see</button>
+      <button data-v="reads">What the agent reads <i class="dot" id="readsDot" hidden></i></button>
+      <span class="spacer"></span><kbd title="Toggle view">V</kbd>
+    </div>
+    <div class="urlbar"><svg><use href="#i-lock"/></svg><span id="seeUrl">bottega-rossi.test</span></div>
+    <div class="frame" id="frame"><iframe id="see" title="What you see"></iframe><button class="zoomtag" id="zoomTag" title="Zoom in or out of the payment details">Payment details, enlarged <kbd>Z</kbd></button></div>
+    <div class="reads" id="reads" hidden><div class="empty">The agent reads the page's code, not the pixels: hidden text included.</div></div>
+  </section>
+
+  <section class="card agent">
+    <h2><span class="n">3</span>The agent<span class="who" id="agentWho"></span><span class="spacer"></span>
+      <label class="tog" title="Replay the agent's recorded decisions; Leash, Stripe and the bank run live"><input type="checkbox" id="replay"><span>replay</span></label>
+      <button class="btn run" id="runBtn" disabled>Run <kbd>R</kbd></button></h2>
+    <div class="stream" id="stream"><div class="idle">Create and approve a mandate, then run the agent.</div></div>
+  </section>
+
+  <section class="card checkpoint" id="checkpoint">
+    <h2><svg class="shield"><use href="#i-shield"/></svg>Leash checkpoint<span class="spacer"></span><span class="who" id="cpWho"></span></h2>
+    <div class="cpbody" id="cpbody"></div>
+    <div class="before" id="before"></div>
+  </section>
+
+  <div class="intercept" id="intercept" hidden></div>
+</main>
+
+<footer>
+  <span><kbd>M</kbd> mandate</span>
+  <span><kbd>A</kbd> approve</span>
+  <span><kbd>R</kbd> run</span>
+  <span><kbd>V</kbd> what the agent reads</span>
+  <span><kbd>Z</kbd> zoom</span>
+  <span><kbd>1</kbd> unprotected <kbd>3</kbd> Leash <kbd>2</kbd> bank only <kbd>4</kbd> guard only</span>
+  <span class="spacer"></span>
+  
+</footer>
+
+<div class="overlay sca" id="sca"><div class="phone">
+  <div class="pbar"><svg><use href="#i-bank"/></svg>Your bank</div>
+  <h3>Approve this mandate?</h3>
+  <p id="scaPlain"></p>
+  <p class="psub">In production this is your bank's strong customer authentication.</p>
+  <div class="row"><button class="btn" id="scaNo">Decline</button><button class="btn go" id="scaYes">Approve</button></div>
+</div></div>
+
+<script src="static.js"></script>
+<script src="fixture.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

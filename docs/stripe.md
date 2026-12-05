@@ -257,6 +257,9 @@ off (eval, offline) nothing changes. Response: today's fields plus
           "limits": {"per_payment": "24.00", "total": "24.00", "payments": 1}, "view": "_leash_agent"}}
 ```
 
+`bank` also carries `rules` (`[{rule, value, source}]`: "your words", "Stripe", "Leash default", "your bank
+(OBP)"), `name_source`/`iban_source` on each counterparty, and `obp`: the calls that bound the mandate at the
+bank with their exact JSON, without any credential (`docs/obp.md`, "What approval shows of the binding").
 `decision`: `approved` (KNOWN), `confirmed` (NEW or inferred), `override` (CHANGED). Receipt events:
 `mandate.compiled` (with the extraction), `mandate.verified` (tier, IBAN, customer, hold per merchant),
 `mandate.approval_refused`, `mandate.approved` (`merchants`, `confirm_new`, `override_changed`, `bank`).

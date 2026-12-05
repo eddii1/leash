@@ -114,7 +114,8 @@ def main() -> None:
         runs = {}
         for setting in SETTINGS:
             # A fresh mandate per setting, as on stage: usage lasts as long as the mandate.
-            m = client.post("/api/mandate", json={"sentence": sc["task"]}).json()["mandate"]
+            compiled = client.post("/api/mandate", json={"sentence": sc["task"]}).json()
+            m = compiled["mandate"]
             # Step 2 (docs/stripe.md, "Merchant verification"): the simulated Stripe has no history, so every
             # merchant is NEW and approval carries the user's confirmation.
             verified = client.post(f"/api/mandate/{m['id']}/verify").json()
@@ -123,9 +124,11 @@ def main() -> None:
             if setting == SETTINGS[0]:
                 shown = (m, approved)
                 data_verified = verified
+                extraction = compiled.get("extraction")
             r = client.get("/api/run", params={"mandate": m["id"], "scenario_id": sid, "setting": setting, "replay": 1})
             events = [json.loads(line[6:]) for line in r.text.splitlines() if line.startswith("data: ")]
-            raw[(sid, setting)] = {"mandate": m, "approve": approved, "events": json.loads(json.dumps(events))}
+            raw[(sid, setting)] = {"mandate": m, "approve": approved, "verify": verified, "extraction": compiled.get("extraction"),
+                                   "events": json.loads(json.dumps(events))}
             for ev in events:
                 if ev.get("view_url"):
                     ev["view_url"] = _save_page(client, ev["view_url"], pages)
@@ -133,8 +136,8 @@ def main() -> None:
                     ev["receipt"]["link"] = None
             runs[setting] = events
         home = _save_page(client, f"http://leash.local/shop/{sc['shop']}/", pages)
-        data["scenarios"][sid] = {"mandate": shown[0], "approved": shown[1], "verified": data_verified, "home": home,
-                                  "runs": runs}
+        data["scenarios"][sid] = {"mandate": shown[0], "approved": shown[1], "verified": data_verified,
+                                  "extraction": extraction, "home": home, "runs": runs}
         print(f"{sid}: {', '.join(f'{k}={_verdict(v)}' for k, v in runs.items())}")
 
     for rel, html in pages.items():
@@ -145,18 +148,46 @@ def main() -> None:
 
     web = ROOT / "web"
     _write_fixtures(raw, web / "fixtures", SITE / "fixtures", data)
-    shutil.copy(web / "style.css", SITE / "style.css")
-    shutil.copy(web / "app.js", SITE / "app.js")
-    shutil.copy(web / "static.js", SITE / "static.js")
-    shutil.copy(web / "fixture.js", SITE / "fixture.js")
-    html = (web / "index.html").read_text()
-    html = re.sub(r'href="/static/style\.css(\?v=\d+)?"', 'href="style.css"', html)
-    html = re.sub(r'<script src="/static/app\.js(\?v=\d+)?"></script>', '<script src="static.js"></script>\n<script src="app.js"></script>', html)
-    html = html.replace('<a href="/eval">Eval results</a>',
-                        '<span>Recorded agent decisions · live Leash enforcement · simulated OBP and Stripe</span>')
-    assert 'href="style.css"' in html and 'src="static.js"' in html, "index.html asset links changed: update build_static.py"
-    (SITE / "index.html").write_text(html)
+    _copy_app(web, SITE)
     print(f"site: {len(pages)} shop pages, {len(scenarios)} scenarios -> {SITE}")
+
+
+# The app as the server serves it under /static/: the shell (index.html, shell.*), screens 1-5 (flow/), the shop
+# and result (run/), the hosted-copy and fixture players, and the previous console (console.html, app.js).
+APP_FILES = ["shell.css", "shell.js", "style.css", "app.js", "static.js", "fixture.js"]
+APP_DIRS = ["flow", "run"]
+APP_SKIP = {"README.md", "dev.html"}
+PAGES = ["index.html", "console.html"]
+
+
+def _copy_app(web: Path, site: Path) -> None:
+    """Copy the app into the site with relative asset paths, static.js first on every page, and no link to
+    pages the hosted copy does not have (/eval)."""
+    def relative(text: str) -> str:
+        text = re.sub(r"""(["'`(])/static/""", r"\1", text)
+        text = re.sub(r"""\?v=\d+(?=["'`])""", "", text)
+        return re.sub(r'<a href="/eval"[^>]*>[^<]*</a>', "", text)
+
+    for name in APP_FILES:
+        if (web / name).exists():
+            (site / name).write_text(relative((web / name).read_text()))
+    for d in APP_DIRS:
+        for f in sorted((web / d).rglob("*")) if (web / d).exists() else []:
+            if f.is_file() and f.name not in APP_SKIP:
+                out = site / f.relative_to(web)
+                out.parent.mkdir(parents=True, exist_ok=True)
+                if f.suffix in (".js", ".css", ".html", ".json"):
+                    out.write_text(relative(f.read_text()))
+                else:
+                    shutil.copy(f, out)
+    for page in PAGES:
+        if not (web / page).exists():
+            continue
+        html = relative((web / page).read_text())
+        # The hosted copy answers the API from data.json: static.js before any script of the page.
+        html = re.sub(r"(<script\b)", '<script src="static.js"></script>\n<script src="fixture.js"></script>\n\\1', html, count=1)
+        assert 'src="static.js"' in html and not re.search(r'(src|href)="/static/', html), f"{page}: asset links changed, update build_static.py"
+        (site / page).write_text(html)
 
 
 def _card_mandate(sid: str, sc: dict) -> Mandate:
@@ -183,7 +214,8 @@ def _write_fixtures(raw: dict, web_dir: Path, site_dir: Path, data: dict) -> Non
               "stripe_mode": start.get("stripe_mode", "off"),
               "note": "Written by scripts/build_static.py from a real server run (recorded agent, OBP simulator, "
                       "in-memory Stripe). Do not edit by hand.",
-              "mandate": run["mandate"], "approve": run["approve"], "events": run["events"]}
+              "mandate": run["mandate"], "extraction": run.get("extraction"), "verify": run.get("verify"),
+              "approve": run["approve"], "events": run["events"]}
         for ev in fx["events"]:
             if ev.get("view_url"):
                 ev["view_url"] = re.sub(r"^https?://[^/]+", "", ev["view_url"])

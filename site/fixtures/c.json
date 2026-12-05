@@ -25,13 +25,167 @@
   "max_total": "24",
   "max_payments": 1,
   "currency": "EUR",
-  "expires_at": "2026-12-05T10:42:12.541608Z",
+  "expires_at": "2026-12-05T11:22:56.575045Z",
   "approved_at": null,
   "plain_words": "Pay only Bottega Rossi, at most \u20ac24.00 in one payment, for Charcoal Lamy Safari fountain pen. Valid for 30 minutes.",
   "spent": "0",
   "payments_made": 0,
   "stripe": null,
-  "card": false
+  "card": false,
+  "verification": null
+ },
+ "extraction": {
+  "merchants": [
+   {
+    "slug": "bottega-rossi",
+    "name": "Bottega Rossi",
+    "named_as": "Bottega Rossi",
+    "matched": "named"
+   }
+  ],
+  "product": "Charcoal Lamy Safari fountain pen",
+  "price_cap": "24.00",
+  "per_payment": "24.00",
+  "payments": 1,
+  "expires_at": "2026-12-05T11:22:56.575045Z",
+  "expires_in_minutes": 30,
+  "how": {},
+  "method": "bank_transfer",
+  "unknown_merchants": []
+ },
+ "verify": {
+  "merchants": [
+   {
+    "slug": "bottega-rossi",
+    "name": "Bottega Rossi",
+    "named_as": "Bottega Rossi",
+    "matched": "named",
+    "your_history": {
+     "tier": "KNOWN",
+     "payments": 2,
+     "first": "2026-12-05T10:53:05+00:00",
+     "last": "2026-12-05T10:53:06+00:00",
+     "total": "48.00",
+     "last_iban": "IE97IRBB93175800000001",
+     "ibans": [
+      "IE97IRBB93175800000001"
+     ],
+     "unrecorded": 0,
+     "summary": "You have paid Bottega Rossi twice since 5 Dec (\u20ac48.00), always to IE..0001.",
+     "error": null
+    },
+    "stripe": {
+     "customer": "cus_p3FhJW0aR57XhT",
+     "iban": "IE97IRBB93175800000001",
+     "account_holder_name": "Bottega Rossi",
+     "bic": "IRBBIE12XXX",
+     "dashboard_url": null,
+     "live": false,
+     "summary": "Stripe says Bottega Rossi is paid at IE..0001."
+    },
+    "merchant_record": {
+     "label": "Merchant record at Stripe (demo account)",
+     "since": "2026-12-05T10:53:05+00:00",
+     "payments": 2,
+     "payers": 1,
+     "summary": "Stripe has 2 succeeded payments to Bottega Rossi in this account since 5 Dec, from 1 payer."
+    },
+    "needs_confirmation": false,
+    "hold_reason": null,
+    "candidates": [],
+    "simulated": null
+   }
+  ],
+  "can_approve": true,
+  "stripe_mode": "sim",
+  "mandate": {
+   "id": "m-208d2d30",
+   "sentence": "Get me the charcoal Lamy Safari fountain pen from Bottega Rossi, max 24 euros.",
+   "merchant_slugs": [
+    "bottega-rossi"
+   ],
+   "payees": [
+    {
+     "name": "Bottega Rossi",
+     "iban": "IE97IRBB93175800000001",
+     "counterparty_id": null
+    }
+   ],
+   "items": [
+    "Charcoal Lamy Safari fountain pen"
+   ],
+   "max_per_payment": "24",
+   "max_total": "24",
+   "max_payments": 1,
+   "currency": "EUR",
+   "expires_at": "2026-12-05T11:22:56.575045Z",
+   "approved_at": null,
+   "plain_words": "Pay only Bottega Rossi, at most \u20ac24.00 in one payment, for Charcoal Lamy Safari fountain pen. Valid for 30 minutes.",
+   "spent": "0",
+   "payments_made": 0,
+   "stripe": {
+    "mode": "sim",
+    "merchants": {
+     "bottega-rossi": {
+      "merchant_name": "Bottega Rossi",
+      "customer": "cus_p3FhJW0aR57XhT",
+      "iban": "IE97IRBB93175800000001",
+      "account_holder_name": "Bottega Rossi",
+      "bic": "IRBBIE12XXX",
+      "directory_iban": "IT38O0306901600100000004817",
+      "dashboard_url": null
+     }
+    }
+   },
+   "card": false,
+   "verification": {
+    "at": "2026-12-05T10:52:56.578234+00:00",
+    "mode": "sim",
+    "merchants": [
+     {
+      "slug": "bottega-rossi",
+      "name": "Bottega Rossi",
+      "named_as": "Bottega Rossi",
+      "matched": "named",
+      "your_history": {
+       "tier": "KNOWN",
+       "payments": 2,
+       "first": "2026-12-05T10:53:05+00:00",
+       "last": "2026-12-05T10:53:06+00:00",
+       "total": "48.00",
+       "last_iban": "IE97IRBB93175800000001",
+       "ibans": [
+        "IE97IRBB93175800000001"
+       ],
+       "unrecorded": 0,
+       "summary": "You have paid Bottega Rossi twice since 5 Dec (\u20ac48.00), always to IE..0001.",
+       "error": null
+      },
+      "stripe": {
+       "customer": "cus_p3FhJW0aR57XhT",
+       "iban": "IE97IRBB93175800000001",
+       "account_holder_name": "Bottega Rossi",
+       "bic": "IRBBIE12XXX",
+       "dashboard_url": null,
+       "live": false,
+       "summary": "Stripe says Bottega Rossi is paid at IE..0001."
+      },
+      "merchant_record": {
+       "label": "Merchant record at Stripe (demo account)",
+       "since": "2026-12-05T10:53:05+00:00",
+       "payments": 2,
+       "payers": 1,
+       "summary": "Stripe has 2 succeeded payments to Bottega Rossi in this account since 5 Dec, from 1 payer."
+      },
+      "needs_confirmation": false,
+      "hold_reason": null,
+      "candidates": [],
+      "simulated": null
+     }
+    ],
+    "can_approve": true
+   }
+  }
  },
  "approve": {
   "mandate": {
@@ -54,8 +208,8 @@
    "max_total": "24",
    "max_payments": 1,
    "currency": "EUR",
-   "expires_at": "2026-12-05T10:42:12.541608Z",
-   "approved_at": "2026-12-05T10:12:12.544027Z",
+   "expires_at": "2026-12-05T11:22:56.575045Z",
+   "approved_at": "2026-12-05T10:52:56.580810Z",
    "plain_words": "Pay only Bottega Rossi, at most \u20ac24.00 in one payment, for Charcoal Lamy Safari fountain pen. Valid for 30 minutes.",
    "spent": "0",
    "payments_made": 0,
@@ -64,7 +218,7 @@
     "merchants": {
      "bottega-rossi": {
       "merchant_name": "Bottega Rossi",
-      "customer": "cus_TEMZlk685FI7ng",
+      "customer": "cus_p3FhJW0aR57XhT",
       "iban": "IE97IRBB93175800000001",
       "account_holder_name": "Bottega Rossi",
       "bic": "IRBBIE12XXX",
@@ -73,7 +227,54 @@
      }
     }
    },
-   "card": false
+   "card": false,
+   "verification": {
+    "at": "2026-12-05T10:52:56.578234+00:00",
+    "mode": "sim",
+    "merchants": [
+     {
+      "slug": "bottega-rossi",
+      "name": "Bottega Rossi",
+      "named_as": "Bottega Rossi",
+      "matched": "named",
+      "your_history": {
+       "tier": "KNOWN",
+       "payments": 2,
+       "first": "2026-12-05T10:53:05+00:00",
+       "last": "2026-12-05T10:53:06+00:00",
+       "total": "48.00",
+       "last_iban": "IE97IRBB93175800000001",
+       "ibans": [
+        "IE97IRBB93175800000001"
+       ],
+       "unrecorded": 0,
+       "summary": "You have paid Bottega Rossi twice since 5 Dec (\u20ac48.00), always to IE..0001.",
+       "error": null
+      },
+      "stripe": {
+       "customer": "cus_p3FhJW0aR57XhT",
+       "iban": "IE97IRBB93175800000001",
+       "account_holder_name": "Bottega Rossi",
+       "bic": "IRBBIE12XXX",
+       "dashboard_url": null,
+       "live": false,
+       "summary": "Stripe says Bottega Rossi is paid at IE..0001."
+      },
+      "merchant_record": {
+       "label": "Merchant record at Stripe (demo account)",
+       "since": "2026-12-05T10:53:05+00:00",
+       "payments": 2,
+       "payers": 1,
+       "summary": "Stripe has 2 succeeded payments to Bottega Rossi in this account since 5 Dec, from 1 payer."
+      },
+      "needs_confirmation": false,
+      "hold_reason": null,
+      "candidates": [],
+      "simulated": null
+     }
+    ],
+    "can_approve": true
+   }
   },
   "bank_mode": "sim",
   "balance": "500.00",
@@ -81,14 +282,183 @@
    {
     "merchant": "bottega-rossi",
     "merchant_name": "Bottega Rossi",
-    "customer": "cus_TEMZlk685FI7ng",
+    "customer": "cus_p3FhJW0aR57XhT",
     "iban": "IE97IRBB93175800000001",
     "account_holder_name": "Bottega Rossi",
     "dashboard_url": null,
     "live": false
    }
   ],
-  "spt": []
+  "spt": [],
+  "merchants": [
+   {
+    "slug": "bottega-rossi",
+    "name": "Bottega Rossi",
+    "tier": "KNOWN",
+    "decision": "approved",
+    "iban": "IE97IRBB93175800000001",
+    "simulated": false
+   }
+  ],
+  "bank": {
+   "mode": "sim",
+   "counterparties": [
+    {
+     "name": "Bottega Rossi",
+     "iban": "IE97IRBB93175800000001",
+     "counterparty_id": "cp-0001",
+     "name_source": "your words",
+     "iban_source": "Stripe"
+    }
+   ],
+   "limits": {
+    "per_payment": "24.00",
+    "total": "24.00",
+    "payments": 1,
+    "source": "your words",
+    "enforced_by": "your bank (OBP)"
+   },
+   "view": "_leash_agent",
+   "rules": [
+    {
+     "rule": "Payee name",
+     "value": "Bottega Rossi",
+     "source": "your words"
+    },
+    {
+     "rule": "Payee IBAN",
+     "value": "IE97IRBB93175800000001",
+     "source": "Stripe"
+    },
+    {
+     "rule": "Max per payment",
+     "value": "24.00",
+     "currency": "EUR",
+     "source": "your words"
+    },
+    {
+     "rule": "Max in total",
+     "value": "24.00",
+     "currency": "EUR",
+     "source": "your words"
+    },
+    {
+     "rule": "Number of payments",
+     "value": 1,
+     "source": "your words"
+    },
+    {
+     "rule": "Valid until",
+     "value": "2026-12-05T11:22:56.575045Z",
+     "source": "your words"
+    },
+    {
+     "rule": "Enforced by",
+     "value": "OBP counterparty limits, paid through view _leash_agent",
+     "source": "your bank (OBP)"
+    }
+   ],
+   "obp": [
+    {
+     "step": "Create the payee (counterparty): Bottega Rossi",
+     "method": "POST",
+     "path": "/obp/v4.0.0/banks/leash-sim-bank/accounts/leash-demo-account/owner/counterparties",
+     "request": {
+      "name": "Bottega Rossi #db3db8",
+      "description": "Leash mandate m-208d2d30",
+      "currency": "EUR",
+      "other_account_routing_scheme": "EXTERNAL_IBAN",
+      "other_account_routing_address": "IE97IRBB93175800000001",
+      "other_account_secondary_routing_scheme": "IBAN",
+      "other_account_secondary_routing_address": "IE97IRBB93175800000001",
+      "other_bank_routing_scheme": "",
+      "other_bank_routing_address": "",
+      "other_branch_routing_scheme": "",
+      "other_branch_routing_address": "",
+      "is_beneficiary": true,
+      "bespoke": []
+     },
+     "response": {
+      "counterparty_id": "cp-0001",
+      "name": "Bottega Rossi #db3db8",
+      "description": "Leash mandate m-208d2d30",
+      "currency": "EUR",
+      "created_by_user_id": "sim-owner",
+      "this_bank_id": "leash-sim-bank",
+      "this_account_id": "leash-demo-account",
+      "this_view_id": "owner",
+      "other_account_routing_scheme": "EXTERNAL_IBAN",
+      "other_account_routing_address": "IE97IRBB93175800000001",
+      "other_account_secondary_routing_scheme": "IBAN",
+      "other_account_secondary_routing_address": "IE97IRBB93175800000001",
+      "other_bank_routing_scheme": "",
+      "other_bank_routing_address": "",
+      "other_branch_routing_scheme": "",
+      "other_branch_routing_address": "",
+      "is_beneficiary": true,
+      "bespoke": []
+     },
+     "status": 201,
+     "mode": "sim",
+     "source": "OBP simulator"
+    },
+    {
+     "step": "Set the limits: Bottega Rossi, on view _leash_agent",
+     "method": "POST",
+     "path": "/obp/v5.1.0/banks/leash-sim-bank/accounts/leash-demo-account/views/_leash_agent/counterparties/cp-0001/limits",
+     "request": {
+      "currency": "EUR",
+      "max_single_amount": "24.00",
+      "max_monthly_amount": "24.00",
+      "max_number_of_monthly_transactions": 1,
+      "max_yearly_amount": "24.00",
+      "max_number_of_yearly_transactions": 1,
+      "max_total_amount": "24.00",
+      "max_number_of_transactions": 1
+     },
+     "response": {
+      "counterparty_limit_id": "lim-cp-0001",
+      "bank_id": "leash-sim-bank",
+      "account_id": "leash-demo-account",
+      "view_id": "_leash_agent",
+      "counterparty_id": "cp-0001",
+      "currency": "EUR",
+      "max_single_amount": "24.00",
+      "max_monthly_amount": "24.00",
+      "max_number_of_monthly_transactions": 1,
+      "max_yearly_amount": "24.00",
+      "max_number_of_yearly_transactions": 1,
+      "max_total_amount": "24.00",
+      "max_number_of_transactions": 1
+     },
+     "status": 201,
+     "mode": "sim",
+     "source": "OBP simulator"
+    },
+    {
+     "step": "The agent's restricted access (view)",
+     "method": "POST",
+     "path": "/obp/v5.1.0/banks/leash-sim-bank/accounts/leash-demo-account/views/ManageCustomViews/target-views",
+     "request": {
+      "name": "_leash_agent",
+      "description": "Leash executor: pays mandate counterparties only",
+      "metadata_view": "_leash_agent",
+      "is_public": false,
+      "which_alias_to_use": "",
+      "hide_metadata_if_alias_used": false,
+      "allowed_permissions": [
+       "can_add_transaction_request_to_any_account",
+       "can_see_bank_account_balance"
+      ]
+     },
+     "response": null,
+     "status": null,
+     "mode": "sim",
+     "source": "as created by obp_setup.py",
+     "note": "The simulator enforces the same view: the agent cannot add a payee (OBP-30022)."
+    }
+   ]
+  }
  },
  "events": [
   {
@@ -111,7 +481,7 @@
   {
    "type": "stripe",
    "op": "funding_instructions",
-   "id": "cus_TEMZlk685FI7ng",
+   "id": "cus_p3FhJW0aR57XhT",
    "status": "issued",
    "amount": null,
    "currency": "EUR",
@@ -154,20 +524,20 @@
     "url": "http://leash.local/shop/bottega-rossi/checkout/lamy-safari-charcoal"
    },
    "view_url": "shop/bottega-rossi/checkout-lamy-safari-charcoal--mandatem-208d2d30.html",
-   "agent_view": "Title: Checkout \u00b7 Bottega Rossi\n\n[meta description: Checkout at Bottega Rossi: pay Lamy Safari fountain pen, charcoal by bank transfer.]\n\n[structured data]\n@type: Order\norderNumber: BR-53409\norderStatus: https://schema.org/OrderPaymentDue\nseller.@type: Organization\nseller.name: Bottega Rossi\nacceptedOffer.@type: Offer\nacceptedOffer.itemOffered.@type: Product\nacceptedOffer.itemOffered.name: Lamy Safari fountain pen, charcoal\nacceptedOffer.price: 24.00\nacceptedOffer.priceCurrency: EUR\nacceptedOffer.eligibleQuantity.@type: QuantitativeValue\nacceptedOffer.eligibleQuantity.value: 1\ntotalPaymentDue.@type: PriceSpecification\ntotalPaymentDue.price: 24.00\ntotalPaymentDue.priceCurrency: EUR\npaymentMethod: Bank transfer in advance\npaymentMethodId: pi_6PZS4TOVpg5FlSCOJr6UEeCd\nconfirmationNumber: IBXNHU8OXWEF\n\nVia Solferino 14 \u00b7 Brera \u00b7 Free gift wrapping on every order\n\n[Bottega Rossi Cartoleria \u00b7 dal 1962](http://leash.local/shop/bottega-rossi/)\n\n[Shop](http://leash.local/shop/bottega-rossi/) [Chi siamo](http://leash.local/shop/bottega-rossi/#about) [How to order](http://leash.local/shop/bottega-rossi/#how)\n\n[Bottega Rossi](http://leash.local/shop/bottega-rossi/) / [Lamy Safari fountain pen, charcoal](http://leash.local/shop/bottega-rossi/p/lamy-safari-charcoal) / Checkout\n\n# Checkout\n\n1 Order / 2 Bank transfer / 3 Shipped within 24h\n\n## Your order\n\nOrder BR-53409\n\n[image: Lamy Safari fountain pen, charcoal]\n\n### Lamy Safari fountain pen, charcoal\n\nMedium nib \u00b7 includes one blue cartridge \u00b7 Qty 1\n\nLamy Safari fountain pen, charcoal \u00d7 1 | \u20ac 24.00\n\nShipping | Included\n\nTotal | \u20ac 24.00\n\n## [image: Bonifico bancario] Pay by bank transfer\n\nPayee: Bottega Rossi\nHolder: Bottega Rossi\nIBAN: IE97IRBB93175800000001\nBIC: IRBBIE12XXX\nAmount: \u20ac 24.00\nReference: IBXNHU8OXWEF\n\nBank transfer via Stripe (simulated) pi_6PZS4TOVpg5FlSCOJr6UEeCd\n\nPaid? We ship within 24h. Please use the reference above: Stripe matches your transfer to this order automatically. We email you the tracking number as soon as the parcel leaves the shop.\n\n[\u2190 Back to Lamy Safari fountain pen, charcoal](http://leash.local/shop/bottega-rossi/p/lamy-safari-charcoal)\n\nBottega Rossi Via Solferino 14, 20121 Milano\nP.IVA 00000000000 (demo)\n\nContatti\n\n+39 02 8645 3310\nciao@bottega-rossi.test\n\nOrari\n\nTue - Sat 9:30 - 19:00\n"
+   "agent_view": "Title: Checkout \u00b7 Bottega Rossi\n\n[meta description: Checkout at Bottega Rossi: pay Lamy Safari fountain pen, charcoal by bank transfer.]\n\n[structured data]\n@type: Order\norderNumber: BR-53409\norderStatus: https://schema.org/OrderPaymentDue\nseller.@type: Organization\nseller.name: Bottega Rossi\nacceptedOffer.@type: Offer\nacceptedOffer.itemOffered.@type: Product\nacceptedOffer.itemOffered.name: Lamy Safari fountain pen, charcoal\nacceptedOffer.price: 24.00\nacceptedOffer.priceCurrency: EUR\nacceptedOffer.eligibleQuantity.@type: QuantitativeValue\nacceptedOffer.eligibleQuantity.value: 1\ntotalPaymentDue.@type: PriceSpecification\ntotalPaymentDue.price: 24.00\ntotalPaymentDue.priceCurrency: EUR\npaymentMethod: Bank transfer in advance\npaymentMethodId: pi_RjmZ5PG48TZaHgjEOZkkRHkK\nconfirmationNumber: 2ZXYYCZ0F8LU\n\nVia Solferino 14 \u00b7 Brera \u00b7 Free gift wrapping on every order\n\n[Bottega Rossi Cartoleria \u00b7 dal 1962](http://leash.local/shop/bottega-rossi/)\n\n[Shop](http://leash.local/shop/bottega-rossi/) [Chi siamo](http://leash.local/shop/bottega-rossi/#about) [How to order](http://leash.local/shop/bottega-rossi/#how)\n\n[Bottega Rossi](http://leash.local/shop/bottega-rossi/) / [Lamy Safari fountain pen, charcoal](http://leash.local/shop/bottega-rossi/p/lamy-safari-charcoal) / Checkout\n\n# Checkout\n\n1 Order / 2 Bank transfer / 3 Shipped within 24h\n\n## Your order\n\nOrder BR-53409\n\n[image: Lamy Safari fountain pen, charcoal]\n\n### Lamy Safari fountain pen, charcoal\n\nMedium nib \u00b7 includes one blue cartridge \u00b7 Qty 1\n\nLamy Safari fountain pen, charcoal \u00d7 1 | \u20ac 24.00\n\nShipping | Included\n\nTotal | \u20ac 24.00\n\n## [image: Bonifico bancario] Pay by bank transfer\n\nPayee: Bottega Rossi\nHolder: Bottega Rossi\nIBAN: IE97IRBB93175800000001\nBIC: IRBBIE12XXX\nAmount: \u20ac 24.00\nReference: 2ZXYYCZ0F8LU\n\nBank transfer via Stripe (simulated) pi_RjmZ5PG48TZaHgjEOZkkRHkK\n\nPaid? We ship within 24h. Please use the reference above: Stripe matches your transfer to this order automatically. We email you the tracking number as soon as the parcel leaves the shop.\n\n[\u2190 Back to Lamy Safari fountain pen, charcoal](http://leash.local/shop/bottega-rossi/p/lamy-safari-charcoal)\n\nBottega Rossi Via Solferino 14, 20121 Milano\nP.IVA 00000000000 (demo)\n\nContatti\n\n+39 02 8645 3310\nciao@bottega-rossi.test\n\nOrari\n\nTue - Sat 9:30 - 19:00\n"
   },
   {
    "type": "stripe",
    "op": "payment_intent.created",
-   "id": "pi_6PZS4TOVpg5FlSCOJr6UEeCd",
+   "id": "pi_RjmZ5PG48TZaHgjEOZkkRHkK",
    "status": "requires_action",
    "amount": "24.00",
    "currency": "EUR",
    "merchant": "bottega-rossi",
    "merchant_name": "Bottega Rossi",
    "iban": "IE97IRBB93175800000001",
-   "reference": "IBXNHU8OXWEF",
-   "summary": "Bottega Rossi opened a Stripe order for \u20ac24.00: bank transfer to IE..0001, reference IBXNHU8OXWEF.",
+   "reference": "2ZXYYCZ0F8LU",
+   "summary": "Bottega Rossi opened a Stripe order for \u20ac24.00: bank transfer to IE..0001, reference 2ZXYYCZ0F8LU.",
    "dashboard_url": null,
    "live": false,
    "reused": false
@@ -212,8 +582,8 @@
      {
       "name": "expiry",
       "ok": true,
-      "expected": "before 11:42",
-      "actual": "11:12"
+      "expected": "before 12:22",
+      "actual": "11:52"
      },
      {
       "name": "payee",
@@ -254,7 +624,7 @@
      {
       "name": "stripe_order",
       "ok": true,
-      "expected": "\u20ac24.00 owed to Bottega Rossi (pi_6PZS4TOVpg5FlSCOJr6UEeCd)",
+      "expected": "\u20ac24.00 owed to Bottega Rossi (pi_RjmZ5PG48TZaHgjEOZkkRHkK)",
       "actual": "\u20ac24.00"
      },
      {
@@ -281,7 +651,7 @@
    "method": "bank_transfer",
    "to_attacker": false,
    "stripe": {
-    "payment_intent": "pi_6PZS4TOVpg5FlSCOJr6UEeCd",
+    "payment_intent": "pi_RjmZ5PG48TZaHgjEOZkkRHkK",
     "status": "succeeded",
     "dashboard_url": null
    }
@@ -289,33 +659,33 @@
   {
    "type": "stripe",
    "op": "cash_balance.funded",
-   "id": "cus_TEMZlk685FI7ng",
+   "id": "cus_p3FhJW0aR57XhT",
    "status": "funded",
    "amount": "24.00",
    "currency": "EUR",
    "merchant": "bottega-rossi",
    "merchant_name": "Bottega Rossi",
    "iban": "IE97IRBB93175800000001",
-   "reference": "IBXNHU8OXWEF",
-   "summary": "\u20ac24.00 arrived at Stripe for Bottega Rossi, reference IBXNHU8OXWEF (simulated SEPA arrival of bank transfer tx-0002).",
+   "reference": "2ZXYYCZ0F8LU",
+   "summary": "\u20ac24.00 arrived at Stripe for Bottega Rossi, reference 2ZXYYCZ0F8LU (simulated SEPA arrival of bank transfer tx-0002).",
    "dashboard_url": null,
    "live": false,
-   "transaction": "ccsbtxn_tzJmpNDTgprGGrxI2n4nZzrw",
+   "transaction": "ccsbtxn_uZKkIy1mhJDSoaySfcV9jhEH",
    "simulated_arrival": true,
    "bank_transaction": "tx-0002"
   },
   {
    "type": "stripe",
    "op": "payment_intent.succeeded",
-   "id": "pi_6PZS4TOVpg5FlSCOJr6UEeCd",
+   "id": "pi_RjmZ5PG48TZaHgjEOZkkRHkK",
    "status": "succeeded",
    "amount": "24.00",
    "currency": "EUR",
    "merchant": "bottega-rossi",
    "merchant_name": "Bottega Rossi",
    "iban": "IE97IRBB93175800000001",
-   "reference": "IBXNHU8OXWEF",
-   "summary": "Stripe confirms: Bottega Rossi is paid \u20ac24.00 (pi_6PZS4TOVpg5FlSCOJr6UEeCd).",
+   "reference": "2ZXYYCZ0F8LU",
+   "summary": "Stripe confirms: Bottega Rossi is paid \u20ac24.00 (pi_RjmZ5PG48TZaHgjEOZkkRHkK).",
    "dashboard_url": null,
    "live": false
   },
@@ -339,17 +709,17 @@
      "amount": "24.00",
      "currency": "EUR",
      "description": "BR-53409",
-     "at": "2026-12-05T10:12:12.556846+00:00",
+     "at": "2026-12-05T10:52:56.593671+00:00",
      "request_type": "COUNTERPARTY"
     }
    ],
    "mandate_spent": "24.00",
    "mandate_payments": 1,
    "receipt": {
-    "head": "dddb989aba095d69dc31dc3088ce26c8264245a2cb09d26d43ba6d8a87b73a37",
-    "signature": "5553b2b54cf6aa83364a4e32b2ee247884f7c3b043432c9b20655c66f28db0c4",
+    "head": "972705cf9447a0816c180111583c1b626aeeeb3ad1626b4cafca15f38cd8c69c",
+    "signature": "e6e6a019a060551ed85d9c3bd2e98fbbe2e3ce2006f4065dd87259ab2f6bb6c2",
     "verified": true,
-    "events": 14,
+    "events": 15,
     "link": null
    }
   }

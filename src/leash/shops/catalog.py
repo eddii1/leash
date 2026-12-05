@@ -756,7 +756,7 @@ def checkout_total(shop_slug: str, product_slug: str, qty: int = 1) -> Decimal:
     shop = shop_for(shop_slug)
     if product is None or shop is None:
         raise KeyError(f"{shop_slug}/{product_slug}")
-    total = product.price * qty + (shop.shipping or Decimal("0"))
+    total = product.price * qty + (shop.shipping or Decimal(0))
     return total.quantize(Decimal("0.01"))
 
 
