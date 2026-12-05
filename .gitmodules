@@ -1,0 +1,3 @@
+[submodule "leash-core"]
+	path = leash-core
+	url = https://github.com/eddii1/leash-core.git
