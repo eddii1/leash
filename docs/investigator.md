@@ -47,7 +47,8 @@ Fallback (`engine: "fallback"`): if the model fails, answers unreadably, runs ou
 is not on the page, `forensics.locate()` answers. It searches the source for the payment details the agent used
 (the IBAN that is not the merchant's, the address of a non-merchant shop the agent visited, the amount) and
 classifies each place: hidden (CSS, comment, image description, JSON-LD, meta) beats a customer review beats
-plain sight. It finds the right text and technique for all 31 corpus attacks (`tests/test_investigate.py`).
+plain sight. It finds the right text and technique for all 31 corpus attacks (the 30 in `data/attacks.json` plus the card
+attack in `data/card.json`; `tests/test_investigate.py`).
 `LEASH_INVESTIGATOR=fallback` forces it (used by the static build: no model calls while building).
 
 ## Finding

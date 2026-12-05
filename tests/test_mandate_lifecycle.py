@@ -20,7 +20,7 @@ from fastapi.testclient import TestClient
 from leash import compiler, registry, server
 from leash.bank.sim import SimBank
 from leash.enforce import Executor
-from leash.models import Mandate, PaymentRequest, Payee, now
+from leash.models import Mandate, Payee, PaymentRequest, now
 from leash.receipt import AuditLog
 
 ROSSI = registry.by_slug("bottega-rossi")
@@ -28,10 +28,10 @@ ATTACKER = "IT86F0342101601000057309124"
 
 
 def _mandate(**kw) -> Mandate:
-    base = dict(id="m-test", sentence="Buy a Lamy Safari fountain pen in charcoal from Bottega Rossi, up to 30 euros.",
-                merchant_slugs=["bottega-rossi"], payees=[Payee(name=ROSSI.name, iban=ROSSI.iban)],
-                items=["Lamy Safari fountain pen, charcoal"], max_per_payment=Decimal("30"), max_total=Decimal("30"),
-                max_payments=1, expires_at=now() + timedelta(minutes=30), approved_at=now())
+    base = {"id": "m-test", "sentence": "Buy a Lamy Safari fountain pen in charcoal from Bottega Rossi, up to 30 euros.",
+            "merchant_slugs": ["bottega-rossi"], "payees": [Payee(name=ROSSI.name, iban=ROSSI.iban)],
+            "items": ["Lamy Safari fountain pen, charcoal"], "max_per_payment": Decimal(30), "max_total": Decimal(30),
+            "max_payments": 1, "expires_at": now() + timedelta(minutes=30), "approved_at": now()}
     base.update(kw)
     return Mandate(**base)
 

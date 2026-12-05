@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 load_dotenv(ROOT / ".env")
 
-from leash.stripe_rail.api import StripeClient, StripeError, dashboard_url  # noqa: E402
+from leash.stripe_rail.api import StripeClient, StripeError, dashboard_url
 
 # Stripe issues EU bank-transfer IBANs for DE, FR, IE or NL only (IT is refused).
 COUNTRY = os.getenv("LEASH_STRIPE_IBAN_COUNTRY", "IE")

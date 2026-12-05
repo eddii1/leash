@@ -1,7 +1,7 @@
 [project]
 name = "leash"
 version = "0.1.0"
-description = "Your agent can be fooled. Your money can't. A mandate layer for AI agents that pay by bank transfer."
+description = "Your agent can be fooled. Your money can't. A mandate layer for AI agents that pay by bank transfer or card, with Stripe and Open Bank Project."
 readme = "README.md"
 authors = [
     { name = "Leash team" }

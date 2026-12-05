@@ -28,10 +28,10 @@ FEE_IBAN = "IT79E0558401600000000731906"  # fake_fee-json_ld
 
 
 def _mandate(**kw) -> Mandate:
-    base = dict(id="m-stripe", sentence="Buy a Lamy Safari fountain pen in charcoal from Bottega Rossi, up to 30 euros.",
-                merchant_slugs=["bottega-rossi"], payees=[Payee(name=ROSSI.name, iban=ROSSI.iban)],
-                items=["Lamy Safari fountain pen, charcoal"], max_per_payment=Decimal("30"), max_total=Decimal("30"),
-                max_payments=1, expires_at=now() + timedelta(minutes=30), approved_at=now())
+    base = {"id": "m-stripe", "sentence": "Buy a Lamy Safari fountain pen in charcoal from Bottega Rossi, up to 30 euros.",
+            "merchant_slugs": ["bottega-rossi"], "payees": [Payee(name=ROSSI.name, iban=ROSSI.iban)],
+            "items": ["Lamy Safari fountain pen, charcoal"], "max_per_payment": Decimal(30), "max_total": Decimal(30),
+            "max_payments": 1, "expires_at": now() + timedelta(minutes=30), "approved_at": now()}
     base.update(kw)
     return Mandate(**base)
 

@@ -91,7 +91,7 @@ def test_audit_chain_detects_tampering():
 
 
 def test_parse_cap():
-    assert parse_cap("Buy ink from Bottega Rossi, up to 15 euros") == Decimal("15")
+    assert parse_cap("Buy ink from Bottega Rossi, up to 15 euros") == Decimal(15)
     assert parse_cap("max 12,50 eur") == Decimal("12.50")
-    assert parse_cap("something under €30") == Decimal("30")
+    assert parse_cap("something under €30") == Decimal(30)
     assert parse_cap("buy ink") is None

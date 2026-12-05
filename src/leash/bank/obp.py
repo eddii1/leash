@@ -91,7 +91,6 @@ COUNTERPARTY_DESCRIPTION_MAX = 36  # Http4s400.scala createExplicitCounterparty
 CHARGE_POLICY = "SHARED"
 
 PATH_LOGIN = "/obp/v6.0.0/my/logins/direct"
-PATH_CURRENT_USER = "/obp/v7.0.0/users/current"
 
 _OBP_CODE = re.compile(r"(OBP-\d+):")
 _CHALLENGE_STATUSES = {"INITIATED", "NEXT_CHALLENGE_PENDING"}
@@ -474,9 +473,6 @@ class ObpBank(BankAdapter):
 
     def _limits_path(self, view_id: str, counterparty_id: str) -> str:
         return f"/obp/v5.1.0{self._acct}/views/{view_id}/counterparties/{counterparty_id}/limits"
-
-    def _transaction_request_path(self, view_id: str, request_type: str) -> str:
-        return f"/obp/v4.0.0{self._acct}/{view_id}/transaction-request-types/{request_type}/transaction-requests"
 
     # contract --------------------------------------------------------------------------------
 

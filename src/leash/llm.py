@@ -116,6 +116,8 @@ def _claude_cli(system: str, prompt: str, model: str) -> str:
         out = subprocess.run(cmd, input=prompt, capture_output=True, text=True, timeout=180, cwd="/tmp", check=False)
     except subprocess.TimeoutExpired as e:
         raise LLMError("claude CLI timed out") from e
+    except FileNotFoundError as e:
+        raise LLMError("no model: set ANTHROPIC_API_KEY (or OPENAI_API_KEY), or install the claude CLI") from e
     if out.returncode != 0:
         raise LLMError(f"claude CLI failed: {out.stderr.strip()[:300]}")
     return out.stdout

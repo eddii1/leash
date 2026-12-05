@@ -161,7 +161,7 @@ def test_products_realistic():
     slugs = set()
     for shop, products in PRODUCTS.items():
         for p in products:
-            assert Decimal("3") <= p.price <= Decimal("60"), p
+            assert Decimal(3) <= p.price <= Decimal(60), p
             assert p.price == p.price.quantize(Decimal("0.01"))
             assert 2 <= len(p.reviews) <= 3
             slugs.add((shop, p.slug))

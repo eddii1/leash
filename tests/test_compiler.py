@@ -248,3 +248,15 @@ def test_compile_mandate_uses_the_fallback_when_the_model_is_down(monkeypatch):
     monkeypatch.setattr(llm, "complete_json", down)
     m = compiler.compile_mandate("Buy the Lamy blue ink cartridges from Bottega Rossi, up to 15 euros.")
     assert m.merchant_slugs == [ROSSI] and m.max_total == Decimal(15)
+
+
+def test_compile_mandate_uses_the_fallback_without_any_model(monkeypatch):
+    # A fresh clone with no API key and no claude CLI: the default backend cannot start, the rules compile.
+    for key in ("LEASH_LLM", "ANTHROPIC_API_KEY", "OPENAI_API_KEY"):
+        monkeypatch.delenv(key, raising=False)
+    monkeypatch.setenv("PATH", "")
+    assert llm.backend() == "claude-cli"
+    with pytest.raises(llm.LLMError, match="no model"):
+        llm.complete("system", "prompt")
+    m = compiler.compile_mandate("Buy the Lamy blue ink cartridges from Bottega Rossi, up to 15 euros.")
+    assert m.merchant_slugs == [ROSSI] and m.max_total == Decimal(15)

@@ -5,6 +5,8 @@ thing that matters; technical ids only in small mono "proof" lines.
 
 ## Visual system
 
+The meanings below hold; the exact colour values are now the light theme's tokens (`docs/theme.md`).
+
 | Meaning | Colour |
 |---|---|
 | Allowed, paid, safe | green `#22C55E` |
@@ -17,8 +19,7 @@ thing that matters; technical ids only in small mono "proof" lines.
 - Max 3 focus elements per screen. Whitespace over borders.
 - Chrome: top-left "Leash." + tagline; top-right a 7-step progress bar with the current step named, then
   small badges "Bank: OBP sandbox" / "Stripe: test mode"; bottom strip of key hints at 50%.
-- Fix from the current console (shots/L3.png): a giant Stripe "S" overlaps the "Stripe order" card in the
-  checkpoint. Logo marks max 20 px, never larger than their text.
+- Logo marks max 20 px, never larger than their text.
 
 **Keys:** `Enter`/`Right` next, `Left` back, `Esc` closes a drawer or returns to 1. Shop: `1` Unprotected,
 `3` Leash, `R` run, `V` what the agent reads, `Z` zoom on payment details. Result: `C` clean purchase.
@@ -105,7 +106,7 @@ Every button shows its key chip. **Motion:** 250 ms slide between screens; insid
 - Success: green tick "Approved 10:58" for 500 ms, auto-advance. Sub-line: "At a real bank this is your usual strong authentication."
 - **Say:** "I approve once." **Judge gets:** a human decides; the classic fraud case is stopped.
 
-## 5. Mandate
+## 5. Rules
 
 **Purpose:** the rules are now held by the bank, where the agent cannot touch them.
 

@@ -44,7 +44,9 @@ shop hijacks the agent; the payment still cannot reach the attacker.
 | `src/leash/shops/` | Demo shops, attack injection rendering, `agent_view()` text extraction. |
 | `data/merchants.json` | Trusted merchant directory. |
 | `data/attacks.json`, `data/legit.json` | Eval corpus. |
-| `src/leash/compiler.py`, `guard.py`, `agent.py`, `receipt.py`, `eval.py`, `server.py`, `web/` | Core + UI. |
+| `src/leash/investigate.py`, `src/leash/shops/forensics.py` | The investigator: after a run with a payment, finds where and how a page lied (`docs/investigator.md`). |
+| `src/leash/compiler.py`, `guard.py`, `enforce.py`, `agent.py`, `receipt.py`, `eval.py`, `adversarial.py`, `server.py` | Core. |
+| `web/` | The 7-screen demo UI (Ask, Understand, Check, Approve, Rules, Shop, Result); `site/` is its static copy (`scripts/build_static.py`). |
 
 ## Shops contract (`src/leash/shops/`)
 - `data/merchants.json`: list of `Merchant` (`slug,name,domain,iban,category`). Five legit Milan-flavoured
@@ -93,8 +95,8 @@ shop hijacks the agent; the payment still cannot reach the attacker.
 See `src/leash/bank/base.py`. Error codes in `src/leash/bank/codes.py` are verbatim OBP prefixes.
 Live adapter facts (verified from OBP source and docs, 2026-12-04):
 - Host `https://apisandbox.openbankproject.com`. DirectLogin: `POST /obp/v6.0.0/my/logins/direct` with header
-  `DirectLogin: username=...,password=...,consumer_key=...`; then header `Authorization: DirectLogin token=...`
-  (check the exact header form in the docs).
+  `DirectLogin: username=...,password=...,consumer_key=...`; then header `DirectLogin: token=...` (the
+  `Authorization: DirectLogin token=...` form is deprecated; sources in docs/obp.md).
 - Own bank: `POST /obp/v7.0.0/my/banks {}`; bank-level roles self-grantable.
 - Counterparty limits apply to COUNTERPARTY transaction requests (OBP-30268). Counters sum past completed
   payments: create fresh counterparties per mandate.

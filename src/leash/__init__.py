@@ -1,2 +1,1 @@
-def hello() -> str:
-    return "Hello from leash!"
+"""Leash: a mandate layer for AI agents that pay by bank transfer or card."""

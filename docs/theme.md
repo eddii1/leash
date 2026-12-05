@@ -2,10 +2,10 @@
 
 Look at home next to stripe.com, Docs and the Dashboard, but stay Leash: keep the "Leash." wordmark, never use Stripe's logo or imitate a Stripe page. Tokens: `web/theme.css`, loaded first.
 
-## Adopt in 3 steps
-1. Link `theme.css` first in `index.html` (and `run/dev.html`).
-2. Delete the `:root` token block in `shell.css` and the token block on `.lr` in `run.css`. The legacy aliases in `theme.css` (`--ink`, `--paper`, `--good`...) then flip every existing rule to light.
-3. Fix the literal colours listed below (they do not flip by themselves).
+## How it was adopted
+1. `theme.css` is linked first in `web/index.html` (and `web/run/dev.html`).
+2. The old token blocks in `shell.css` and on `.lr` in `run.css` were removed; the legacy aliases in `theme.css` (`--ink`, `--paper`, `--good`...) flip the older rules to light.
+3. Literal colours were replaced by hand with the table at the end of this page.
 
 ## Palette and meaning
 | Token | Value | Meaning |

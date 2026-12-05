@@ -13,8 +13,9 @@ Sources, read on 2026-12-04:
 - The public endpoint `GET /obp/v2.1.0/banks/rbs/transaction-request-types` lists SEPA, COUNTERPARTY,
   ACCOUNT, FREE_FORM, SANDBOX_TAN, ACCOUNT_OTP, SIMPLE as enabled.
 
-Nothing below was tried with a login. Items marked **UNVERIFIED - check live** follow from source or
-docs only; `scripts/obp_setup.py` and `scripts/obp_checks.py` exercise all of them.
+This page was first written from the source and docs, before any login. What was then run live on the
+sandbox (2026-12-05) is in "Live sandbox results" below; items still marked **UNVERIFIED - check live** follow
+from source or docs only. `scripts/obp_setup.py` and `scripts/obp_checks.py` exercise them.
 
 ## Authentication (DirectLogin)
 
@@ -264,6 +265,10 @@ executor only sends COUNTERPARTY requests, as SPEC.md says. Say so on stage rath
 alone confines the agent.
 
 ## UNVERIFIED - check live
+
+Status after the live run of 2026-12-05: 5 confirmed (check (c) completed); 8 confirmed for g2 and g3, g1 not
+run; 2 answered differently (the owner view lacks `can_create_custom_view`, so the view is created and granted
+through `ManageCustomViews`, see Setup). The others are still as written.
 
 1. Self-service bank creation is enabled (`self_service_bank_creation.limit > 0`) and `GET /my/banks`
    lists the bank. The resource doc text says "up to 2 bank(s)", which is rendered from the prop.

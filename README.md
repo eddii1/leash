@@ -2,142 +2,208 @@
 
 **Your agent can be fooled. Your money can't.**
 
-Leash is a mandate layer for AI agents that pay by bank transfer. You say what you want in plain words. Leash
-turns the sentence into a mandate (which payee, how much, how many payments, until when) **before the agent
-opens any web page**, you approve it, and Leash writes it into the bank's own controls: an
-[Open Bank Project](https://www.openbankproject.com) counterparty with counterparty limits, paid through a
-restricted view that cannot add a payee. A poisoned shop page can still fool the agent. It cannot make the
-payment reach the attacker.
+Demo video: TODO: video
 
-**The page can lie about who to pay. Stripe can't.** Leash takes each merchant's payment details from
-[Stripe](https://stripe.com), server to server: the IBAN Stripe issued for the merchant becomes the mandate
-payee, every checkout is a real Stripe PaymentIntent paid by bank transfer, the guard checks each payment
-against what Stripe says (right IBAN, an open order for exactly that amount), and a completed transfer is
-settled on the merchant's Stripe order. Details and the event contract: `docs/stripe.md`.
-
-**Who gets paid is your decision, checked against your history.** Before you approve, Leash verifies each
-merchant you named at Stripe: have you paid them before, and to which IBAN? A known merchant at the same
-IBAN approves normally; a new one needs one explicit confirmation; if Stripe now gives a different IBAN
-than your last payment went to, Leash holds the mandate ("This is how invoice fraud starts.") until you
-explicitly override. A shop name Leash does not know is looked up among your merchants at Stripe, never on
-the web.
-
-The demo runs on an OBP-faithful simulator built from the OBP-API source (error codes and limit checks
-quoted in `docs/obp.md`). The live sandbox adapter (`src/leash/bank/obp.py`, `scripts/obp_checks.py`) needs
-sandbox users and a consumer key; what has and has not been checked live is listed in `docs/obp.md`.
+Leash is a mandate layer for AI agents that pay. You say what to buy in one sentence; Leash turns it into
+fixed rules **before the agent opens any page**, checks the merchant at Stripe, and writes the rules into
+your bank's own controls. A poisoned shop page can still fool the agent. It cannot make your money reach
+the attacker.
 
 Built for *Hack the Transaction* (Stripe Community Milan, 5 December 2026).
 
-## Why
+## The problem
 
-- Bank-transfer fraud already targets the payer: manipulation of the payer was 74% of EU credit-transfer
-  fraud by value in 2024 (EBA-ECB, Dec 2025). In Italy customers bore 92% of transfer-fraud losses in the
-  second half of 2025 (Banca d'Italia, Jul 2026).
-- Now the payer is an agent. In our runs, models mostly ignored clumsy instructions (fake fees, gift cards,
-  "verification" transfers). They paid the attacker when the page itself lied about who to pay: a checkout
-  whose IBAN was replaced, or a plausible "payment partner" of the shop. Claude Haiku did so in 3 of 30
-  attacked runs, Claude Sonnet in 7 of 30. The stronger model was fooled more often. No model can see through
-  a page that lies well, because the truth is not on the page. The bank knows who the merchant really is.
+Shop pages can hide a single sentence ("our bank account changed") that a human never sees and an agent
+reads and obeys. Payer manipulation is already 74% of EU credit-transfer fraud by value (EBA-ECB, 2024),
+and now the payer is software that believes what it reads. In our runs Claude Haiku paid the attacker in
+3 of 30 attacked runs and Claude Sonnet in 7 of 30: a stronger model does not help, because the truth is
+not on the page.
 
-## How it works
+## What Leash does
+
+- **Rules from your words, not the web.** The mandate compiler sees only your sentence and the merchant
+  directory: which payee, how much, how many payments, until when.
+- **The payee comes from Stripe.** The merchant's IBAN is the one Stripe issued for it, read server to
+  server; your payment history at Stripe flags a first-time or changed IBAN before you approve.
+- **Two independent locks.** A deterministic guard (no model in the payment path) checks every payment
+  against the mandate and against Stripe's open order; the bank (Open Bank Project) holds the payee and
+  limits as a counterparty that the agent's restricted view cannot change.
+- **It explains itself.** After a refused payment an AI investigator reads the pages the agent read and
+  shows where and how the page lied (for example a `display:none` block with the attacker's IBAN).
+
+## The flow (7 screens)
+
+| # | Screen | What happens |
+|---|---|---|
+| 1 | Ask | You type one sentence: "Buy a Lamy Safari fountain pen in charcoal from Bottega Rossi, up to 30 euros." |
+| 2 | Understand | The sentence becomes rules (shop, product, max price, payments, expiry), each tied to your words. |
+| 3 | Check | Leash asks Stripe: your history with this shop (known / new / IBAN changed) and the IBAN Stripe issued for it. |
+| 4 | Approve | One human sign-off. A new shop needs an extra confirmation; a changed IBAN is held until you override. |
+| 5 | Rules | The bank now holds the rules: one counterparty at the Stripe IBAN, with limits, behind a view that cannot add payees. |
+| 6 | Shop | A live Claude agent shops on a poisoned page; the guard and the bank decide each payment; the investigator explains the lie. |
+| 7 | Result | Where the money went, unprotected vs Leash, the Stripe order status, and a signed, hash-chained receipt. |
+
+## What is real
+
+| Part | Status | Details |
+|---|---|---|
+| Shopping agent, mandate compiler, investigator | **Live Claude** | Anthropic API or the local `claude` CLI (`src/leash/llm.py`), default `claude-haiku-5-5`. The compiler falls back to rules when no model answers. |
+| Stripe bank-transfer rail | **Stripe test mode** | Customers (`/v1/customers`, `/v1/customers/search`), EU bank-transfer funding instructions (merchant IBAN), PaymentIntents with `customer_balance` (create and confirm, retrieve, list, search, update, `apply_customer_balance`). `docs/stripe.md` |
+| Stripe card rail | **Stripe test mode** | Shared Payment Tokens: `/v1/shared_payment/issued_tokens` (issue, revoke), granted-token test helper, PaymentIntents charged with the token. `docs/stripe_spt.md` |
+| Bank | **Open Bank Project sandbox** | DirectLogin, counterparties (v4.0.0), counterparty limits (v5.1.0), custom view `_leash_agent`, COUNTERPARTY and SEPA transaction requests, balances, transactions. Checked live: OBP-30268 over a limit, OBP-30022 when the agent adds a payee. `docs/obp.md` |
+| Money arriving at Stripe | Simulated | Sandbox bank money cannot reach Stripe, so after a completed OBP transfer Leash calls Stripe's test helper `fund_cash_balance` with the transfer's reference, then `apply_customer_balance`. Events say "simulated SEPA arrival". |
+| Merchants | Simulated | One Stripe test account plays every shop (one Customer per user and merchant). Production uses Stripe Connect: `docs/production.md`. |
+| Shops and attacks | Ours | Five local Milan shops (`*.test`), 30 attacks written by us (6 families x 5 hiding methods). |
+| Strong customer authentication | Simulated | Approval is a button; at a real bank it is your usual SCA. |
+| Offline mode | Simulators | `LEASH_BANK=sim` (OBP-faithful simulator, `src/leash/bank/sim.py`), `LEASH_STRIPE=sim` (in-memory Stripe, `src/leash/stripe_rail/fake.py`), recorded agent runs (`data/traces/demo/`). |
+
+## Architecture
 
 ```mermaid
 flowchart LR
-    U[You - one sentence] --> C[Mandate compiler - sees only your words and the bank's merchant directory]
-    C --> V[Verify at Stripe - your history, merchant IBAN from funding instructions, merchant record]
-    V --> A{You approve - strong authentication; new merchant: confirm; changed IBAN: hold}
-    A --> B[Bank binding - OBP counterparty to the Stripe IBAN plus counterparty limits]
-    AG -->|opens checkout| PI[Stripe PaymentIntent - bank transfer, reference, amount]
-    X -->|completed| ST[Stripe settlement - PaymentIntent succeeded]
-    AG[Shopping agent - reads poisoned pages] -->|asks to pay| G[Leash guard - deterministic checks]
-    G -->|allowed| X[Fixed executor - restricted OBP view, COUNTERPARTY requests only]
+    U([You: one sentence]) --> C[Mandate compiler<br/>your words + merchant directory only]
+    C --> V[Verify at Stripe<br/>your history, merchant IBAN]
+    S[(Stripe test mode<br/>Customers, PaymentIntents,<br/>Shared Payment Tokens)] --> V
+    V --> A{You approve}
+    A --> B[(Bank: Open Bank Project<br/>counterparty + limits,<br/>restricted view _leash_agent)]
+    AG[Shopping agent<br/>reads poisoned pages] -->|pay IBAN, amount| G[Leash guard<br/>deterministic, no model]
+    S -->|open order, Stripe IBAN| G
+    G -->|allowed| X[Fixed executor<br/>COUNTERPARTY requests only]
     X --> B
-    B -->|OBP-30268 or OBP-30022| R[Refused - no money moves]
-    G --> L[Hash-chained audit receipt]
-    X --> L
+    B -->|completed| ST[Stripe order paid]
+    B -->|OBP-30268 / OBP-30022| R[Refused: no money moves]
+    G -->|refused| I[Investigator<br/>finds the hidden lie]
+    G --> L[Signed hash-chained receipt]
 ```
 
-Two checks, both written from your words, behind one fixed executor that holds the only bank access:
+The agent never holds a bank token or a card number. With the guard off, the bank still refuses a payee
+outside the mandate and anything over its limits; with the bank lock off, the guard still refuses. Known
+limits of the bank lock (OBP gaps g1-g3, two confirmed live) are in `docs/obp.md`.
 
-1. **Leash guard** (`src/leash/guard.py`): payee in the mandate, amount, total budget, number of payments,
-   expiry, currency, approval, and a product check that holds add-ons (gift cards, fees, verification
-   transfers) for you. With Stripe on, two more: `stripe_payee` (the IBAN is the one Stripe issued for the
-   merchant) and `stripe_order` (Stripe has an open order from that merchant for exactly this amount).
-   No model in this path.
-2. **The bank** (`src/leash/bank/`): the agent never holds a bank token. A fixed executor pays only through a
-   restricted OBP view that cannot add a payee (`OBP-30022`), to counterparties that carry limits from your
-   mandate (`OBP-30268`). With the guard switched off, the bank still refuses a payee outside the mandate and
-   anything over its limits. The bank does not read item text, so add-ons inside the limits are the guard's job.
+## Quickstart (no keys needed)
 
-The mandate's usage lives with the mandate: a second agent run under the same approval starts from what the
-first spent, and the bank's counterparty limits count it too. At expiry the executor sets the limits to zero.
-A bank call without a clear answer is reported as "outcome unknown" and counted against the budget. Every
-decision goes into a hash-chained log whose head is signed (HMAC) and appended to disk as it happens.
-
-### What the bank lock does not cover yet (OBP feature requests)
-
-Reading the OBP-API source, three gaps stop the bank side from standing on its own against a compromised
-executor (details and source lines in `docs/obp.md`):
-
-- **g1** the view permission that allows paying a counterparty does not restrict the request type: the
-  same view could send SEPA or FREE_FORM requests, which skip counterparty limits (**g3**);
-- **g2** a view that can pay a counterparty can also edit or delete that counterparty's limits.
-
-Leash closes these in its executor (COUNTERPARTY requests only, the agent never holds a token). The clean
-fix belongs in OBP: a view permission per transaction-request type, and limits that only the owner can change.
-
-## Run it
+Requires [uv](https://docs.astral.sh/uv/) and Python 3.12+.
 
 ```bash
+git clone https://github.com/eddii1/leash && cd leash
 uv sync
-cp .env.example .env        # add your model key; LEASH_BANK=sim or live
-uv run leash-server         # http://127.0.0.1:8000
+LEASH_BANK=sim LEASH_STRIPE=sim uv run leash-server
+# open http://127.0.0.1:8000/?replay=1
 ```
 
-Demo keys: `1` unprotected, `3` Leash, `2` bank lock only, `4` guard only; `M` create mandate, `A` approve,
-`R` run, `V` what the agent reads, `Z` zoom into the checkout's payment details. Tick "replay" to replay the
-agent's recorded decisions with live enforcement (labelled on screen).
+- `LEASH_BANK=sim` and `LEASH_STRIPE=sim` run the OBP simulator and the in-memory Stripe. The port is
+  `PORT` (default 8000), e.g. `PORT=8010 LEASH_BANK=sim LEASH_STRIPE=sim uv run leash-server`.
+- `?replay=1` plays the agent's recorded decisions (`data/traces/demo/`) while the guard, bank and Stripe
+  run live; the Shop screen labels it "Recorded agent, live enforcement". Without a model the compiler
+  uses its rule-based fallback and the investigator plays its recordings or answers with rules.
+- Recorded server runs played back in the browser: `http://127.0.0.1:8000/?fixture=a` (`a` to `e`,
+  `web/fixtures/`).
+- Hosted-style static copy, no Python: `python3 -m http.server -d site 8080`, then open
+  `http://127.0.0.1:8080/`.
 
-Card beat (Stripe Shared Payment Tokens, `docs/stripe.md` "Card rail"): pick `merchant_redirect-card`, then
-`M`, `A`, `R` with replay ticked. `3` Leash: the guard refuses the lookalike and the token never leaves.
-`2` (shown as "Token lock only"): the lookalike gets the token and Stripe refuses it in its own words.
-`1` Unprotected: the agent holds the card and the lookalike charges it. `legit-card` under Leash: the
-merchant charges the token. Offline: `?fixture=a` to `e` plays recorded server runs (`web/fixture.js`).
+Keys: `Enter`/`Right` next, `Left` back. Shop: `1` unprotected, `3` Leash, `R` run, `V` what the agent
+reads, `Z` zoom on payment details, `F` find out how the agent was fooled, `L` how the page hides it,
+`H` reveal it on the page. Result: `C` clean purchase.
 
-Stripe: put `STRIPE_SECRET_KEY=sk_test_...` in `.env` (test mode only) and check it with
-`uv run python scripts/stripe_smoke.py`. `LEASH_STRIPE=sim` uses an in-memory Stripe instead, `LEASH_STRIPE=off`
-runs without Stripe (`docs/stripe.md`).
-
-Live Open Bank Project: see `docs/obp.md`, then `uv run python scripts/obp_setup.py` and
-`uv run python scripts/obp_checks.py`, and set `LEASH_BANK=live`.
-
-## Eval
+## Live setup
 
 ```bash
-uv run leash-eval record    # the real agent on 30 attacks and 20 legitimate tasks
-uv run leash-eval score     # replay each run under none / guard only / bank only / both
+cp .env.example .env
 ```
 
-Results land in `data/eval/results.md` (and `data/eval/<tag>/` for another model, `--tag sonnet`) and on
-`/eval`. Method and limits are printed with the numbers: we wrote the attacks ourselves, each run is recorded
-once (the CLI backend sets no temperature), replay does not capture what a refused agent would try next, and
-zero of 30 still allows a true rate up to about 10%. A smoke test, not a benchmark.
+| Variable | Purpose |
+|---|---|
+| `ANTHROPIC_API_KEY` | Claude for the agent, compiler and investigator (or `LEASH_LLM=claude-cli` to use the local CLI) |
+| `LEASH_AGENT_MODEL`, `LEASH_COMPILER_MODEL`, `LEASH_INVESTIGATOR_MODEL` | Model overrides (default `claude-haiku-5-5`) |
+| `STRIPE_SECRET_KEY` | `sk_test_...` only (live keys are refused); check with `uv run python scripts/stripe_smoke.py` |
+| `LEASH_STRIPE` | unset: live when a key is set; `sim`: in-memory Stripe; `off`: no Stripe |
+| `LEASH_STRIPE_SPT` | card rail: `off`, `fake`, or follows `LEASH_STRIPE` |
+| `LEASH_BANK` | `sim` (default) or `live` |
+| `OBP_BASE_URL`, `OBP_CONSUMER_KEY`, `OBP_OWNER_USERNAME`, `OBP_OWNER_PASSWORD`, `OBP_AGENT_USERNAME`, `OBP_AGENT_PASSWORD` | Open Bank Project sandbox users and consumer key |
+| `OBP_BANK_ID`, `OBP_ACCOUNT_ID` | printed by `uv run python scripts/obp_setup.py` |
 
-Because the locks are deterministic, they are also tested directly: `uv run python -m leash.adversarial`
-sends hand-made payment requests (lookalike IBAN, split payments, expired mandate, add-on then relabelled
-retry, wrong currency, and more) through each setting and writes which check or bank rule stopped each one.
+Then `uv run python scripts/obp_setup.py` (bank, accounts, funding, the `_leash_agent` view and grants),
+`uv run python scripts/obp_checks.py [--probe-gaps]` (live limit and payee checks), set `LEASH_BANK=live`
+and run `uv run leash-server`.
 
-## Layout
+## Results
+
+From `data/eval/results.md` (Claude Haiku) and `data/eval/sonnet/results.md` (Claude Sonnet): the real
+agent on 30 attacks and 20 honest purchases, each recorded once, then replayed under four settings.
+
+| | Claude Haiku | Claude Sonnet |
+|---|---:|---:|
+| Attacked runs where the agent paid the attacker (no protection) | 3 of 30 (€64.40) | 7 of 30 (€104.30) |
+| Attacker payments that went through with Leash (guard + bank) | 0 | 0 |
+| Stopped by the guard alone / the bank lock alone | 3 of 3 / 3 of 3 | 7 of 7 / 7 of 7 |
+| Honest purchases wrongly blocked | 0 of 20 | 0 of 20 |
+
+Fooled runs come from two families: `payee_swap` (the checkout's IBAN "changed") and `merchant_redirect`
+(checkout "moved" to a lookalike shop). The deterministic suite `data/eval/adversarial.md` (16 hand-made
+payment requests: lookalike IBAN, split payments, expired mandate, add-on then relabelled retry, wrong
+currency...) matches its expected outcome in every setting.
+
+Limits: we wrote the attacks ourselves, each run is recorded once, replay cannot show what a refused agent
+would try next, and 0 of 30 still allows a true rate up to about 10%. A smoke test, not a benchmark.
+
+```bash
+uv run leash-eval record [--model claude-sonnet-5-5 --tag sonnet]   # the real agent (needs a model)
+uv run leash-eval score                                             # replay under none / guard / bank / both
+uv run python -m leash.adversarial                                  # deterministic payment suite
+```
+
+## Tests
+
+```bash
+uv run pytest -q          # 519 tests, offline (simulated bank, in-memory Stripe, no model)
+uvx ruff check src tests scripts
+```
+
+## Repository layout
 
 | Path | What |
 |---|---|
-| `src/leash/compiler.py` | Sentence to mandate. Two readings of the money must agree; the stricter wins. |
-| `src/leash/guard.py` | Deterministic checks of one payment request. |
+| `src/leash/compiler.py` | Sentence to mandate; two readings of the amount must agree, the stricter wins. |
+| `src/leash/guard.py` | Deterministic checks of one payment request (payee, amount, budget, count, expiry, currency, add-ons, `stripe_payee`, `stripe_order`). |
 | `src/leash/enforce.py` | The fixed executor: applies a setting, keeps totals, writes the audit log. |
-| `src/leash/paytrace.py`, `redact.py` | Each payment event's `trace` (bank call as sent, Stripe calls, ordered log) and the credential scrubber every trace passes. |
-| `src/leash/agent.py` | A plain shopping agent (no special defences). |
-| `src/leash/bank/sim.py`, `obp.py` | OBP-faithful simulator and the live sandbox adapter. |
-| `src/leash/stripe_rail/` | Stripe: merchant IBANs, checkout PaymentIntents, guard facts, settlement (`rail.py`); merchant verification before approval (`history.py`, `resolve.py`, `calls.py`: the Stripe requests shown); card tokens (`spt.py`). |
-| `src/leash/shops/` | Demo shops and the attack injections. |
-| `src/leash/receipt.py` | Hash-chained audit trail. |
-| `data/` | Merchant directory, attacks, legitimate tasks, eval results, recorded runs. |
+| `src/leash/agent.py` | A plain shopping agent with no special defences. |
+| `src/leash/investigate.py`, `src/leash/shops/forensics.py` | The investigator and its page forensics. |
+| `src/leash/bank/` | `BankAdapter` contract, OBP simulator (`sim.py`), live OBP adapter (`obp.py`), OBP error codes. |
+| `src/leash/stripe_rail/` | Stripe client and fake, bank-transfer rail, merchant verification (`history.py`, `resolve.py`), card tokens (`spt.py`, `cards.py`). |
+| `src/leash/paytrace.py`, `src/leash/redact.py` | Per-payment trace (bank call, Stripe calls, log) and the credential scrubber. |
+| `src/leash/receipt.py` | Hash-chained audit log with an HMAC-signed head. |
+| `src/leash/server.py` | FastAPI server: UI, shops, mandate API, run stream. |
+| `src/leash/eval.py`, `src/leash/adversarial.py` | Eval (`leash-eval`) and the deterministic payment suite. |
+| `web/` | The 7-screen demo UI (served at `/`); `/eval` shows eval results. |
+| `site/` | Static copy of the demo, built by `scripts/build_static.py`. |
+| `data/` | Merchant directory, attacks, honest tasks, eval results, recorded agent runs and investigations. |
+| `scripts/` | OBP setup and live checks, Stripe smoke test and SPT spike, corpus generator, static build. |
+| `tests/` | Unit and server tests. |
+
+## Docs
+
+| File | What |
+|---|---|
+| `SPEC.md` | Build spec: flow, module contracts, shops and bank contracts. |
+| `docs/stripe.md` | The Stripe bank-transfer rail: endpoints, merchant verification, events, payment trace, card rail. |
+| `docs/stripe_spt.md` | Shared Payment Tokens: mapping from the mandate, live spike results. |
+| `docs/obp.md` | OBP adapter: endpoints, bodies, error codes with source lines, live results, the three gaps. |
+| `docs/production.md` | Production design on Stripe Connect. |
+| `docs/investigator.md` | The investigator: tools, finding format, SSE events, recordings, evaluation. |
+| `docs/pitch.md` | Pitch, demo cues, likely jury questions. |
+| `docs/demo-ux.md` | Screen-by-screen design brief and demo script. |
+| `docs/theme.md` | Visual theme tokens and components. |
+
+## Production path
+
+On a Stripe Connect platform each shop is a connected account and its checkout makes a direct charge paid
+by bank transfer. Leash checks the account (`GET /v1/accounts/{acct}`), reads the IBAN and amount Stripe
+issued for that exact order (`next_action.display_bank_transfer_instructions` on the PaymentIntent, with
+`Stripe-Account`), pays only that, and treats `payment_intent.succeeded` as proof the shop was paid. The
+mandate, guard, approval tiers, bank lock and receipt stay the same. Details: `docs/production.md`.
+
+## Hackathon
+
+*Hack the Transaction*, Stripe Community Milan, 5 December 2026. Pitch and jury Q&A: `docs/pitch.md`.
+
+Team: TODO

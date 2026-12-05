@@ -33,7 +33,7 @@ def client(monkeypatch, tmp_path):
         rossi = registry.by_slug("bottega-rossi")
         return Mandate(id=f"m-{abs(hash(sentence)) % 10**6}", sentence=sentence, merchant_slugs=["bottega-rossi"],
                        payees=[Payee(name=rossi.name, iban=rossi.iban)], items=["Lamy Safari fountain pen, charcoal"],
-                       max_per_payment=Decimal("30"), max_total=Decimal("30"), max_payments=1,
+                       max_per_payment=Decimal(30), max_total=Decimal(30), max_payments=1,
                        expires_at=now() + timedelta(minutes=30))
 
     monkeypatch.setattr(compiler, "compile_mandate", fake_compile)
