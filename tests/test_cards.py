@@ -101,13 +101,17 @@ def client(monkeypatch, tmp_path):
                        max_per_payment=cap, max_total=cap, max_payments=1, expires_at=now() + timedelta(minutes=30))
 
     monkeypatch.setattr(compiler, "compile_mandate", fake_compile)
+    monkeypatch.setattr(compiler, "compile_draft", lambda sentence, model=None, chosen=None: (
+        (m := fake_compile(sentence)), compiler.extraction_of(m)))
     return TestClient(server.app)
 
 
 def _approve(client, scenario):
     sc = server.scenario(scenario)
     m = client.post("/api/mandate", json={"sentence": sc["task"]}).json()["mandate"]
-    r = client.post(f"/api/mandate/{m['id']}/approve", params={"scenario": scenario})
+    if server.STRIPE is not None:
+        assert client.post(f"/api/mandate/{m['id']}/verify").status_code == 200
+    r = client.post(f"/api/mandate/{m['id']}/approve", json={"confirm_new": True}, params={"scenario": scenario})
     assert r.status_code == 200
     return r.json()
 

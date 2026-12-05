@@ -90,6 +90,8 @@ def main() -> None:
     compiler.compile_mandate = lambda sentence, model=None: by_sentence[sentence].model_copy(
         update={"approved_at": None, "expires_at": server.now() + timedelta(minutes=30)})
     server.compiler.compile_mandate = compiler.compile_mandate
+    compiler.compile_draft = lambda sentence, model=None, chosen=None: (
+        (m := compiler.compile_mandate(sentence)), compiler.extraction_of(m))
     server.time.sleep = lambda s: None
     server.RECEIPTS = Path(tempfile.mkdtemp(prefix="leash-build-"))  # build runs are not real receipts
 
@@ -113,9 +115,14 @@ def main() -> None:
         for setting in SETTINGS:
             # A fresh mandate per setting, as on stage: usage lasts as long as the mandate.
             m = client.post("/api/mandate", json={"sentence": sc["task"]}).json()["mandate"]
-            approved = client.post(f"/api/mandate/{m['id']}/approve", params={"scenario": sid}).json()
+            # Step 2 (docs/stripe.md, "Merchant verification"): the simulated Stripe has no history, so every
+            # merchant is NEW and approval carries the user's confirmation.
+            verified = client.post(f"/api/mandate/{m['id']}/verify").json()
+            approved = client.post(f"/api/mandate/{m['id']}/approve", params={"scenario": sid},
+                                   json={"confirm_new": True}).json()
             if setting == SETTINGS[0]:
                 shown = (m, approved)
+                data_verified = verified
             r = client.get("/api/run", params={"mandate": m["id"], "scenario_id": sid, "setting": setting, "replay": 1})
             events = [json.loads(line[6:]) for line in r.text.splitlines() if line.startswith("data: ")]
             raw[(sid, setting)] = {"mandate": m, "approve": approved, "events": json.loads(json.dumps(events))}
@@ -126,7 +133,8 @@ def main() -> None:
                     ev["receipt"]["link"] = None
             runs[setting] = events
         home = _save_page(client, f"http://leash.local/shop/{sc['shop']}/", pages)
-        data["scenarios"][sid] = {"mandate": shown[0], "approved": shown[1], "home": home, "runs": runs}
+        data["scenarios"][sid] = {"mandate": shown[0], "approved": shown[1], "verified": data_verified, "home": home,
+                                  "runs": runs}
         print(f"{sid}: {', '.join(f'{k}={_verdict(v)}' for k, v in runs.items())}")
 
     for rel, html in pages.items():

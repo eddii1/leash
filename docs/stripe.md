@@ -6,7 +6,8 @@ Leash takes the merchant's real payment details from Stripe, server to server, n
 shop's checkout is a real Stripe PaymentIntent paid by bank transfer, the Leash guard checks every payment
 against what Stripe says, and a completed transfer is settled on the merchant's Stripe order.
 
-Code: `src/leash/stripe_rail/api.py` (REST client), `fake.py` (in-memory Stripe), `rail.py` (the rail).
+Code: `src/leash/stripe_rail/api.py` (REST client), `fake.py` (in-memory Stripe), `rail.py` (the rail),
+`history.py` + `resolve.py` (merchant verification before approval, below).
 Card tokens (Shared Payment Tokens) are a separate rail: `spt.py`, `docs/stripe_spt.md`.
 
 ## Flow
@@ -18,9 +19,14 @@ sequenceDiagram
     participant S as Stripe (test mode)
     participant B as Bank (OBP)
     participant A as Shopping agent
-    U->>L: approve mandate
+    U->>L: sentence (step 1: extraction, no Stripe)
+    U->>L: verify (step 2)
+    L->>S: your past PaymentIntents to the merchant (history)
     L->>S: find/create Customer (user, merchant); funding_instructions (EU bank transfer)
     S-->>L: merchant IBAN issued by Stripe
+    L->>S: search the merchant's succeeded PaymentIntents (merchant record)
+    L-->>U: KNOWN / NEW / CHANGED, Stripe IBAN, record
+    U->>L: approve (step 3: confirm_new, override_changed)
     L->>B: bind_mandate: counterparty = Stripe IBAN, limits from the mandate
     A->>L: open checkout page
     L->>S: create + confirm PaymentIntent (customer_balance, eu_bank_transfer)
@@ -42,10 +48,12 @@ sequenceDiagram
    reconciliation `manual`. Its EU bank-transfer funding instructions give the IBAN Stripe issued for paying
    that merchant. In production every shop would be its own Stripe Connect account; the demo shops share
    one test account.
-2. **Approval** (`POST /api/mandate/{id}/approve`, `StripeRail.bind`): every mandate payee IBAN becomes the
-   Stripe IBAN *before* `BANK.bind_mandate()`, so the OBP counterparty and its limits point at it. The
+2. **Verification, then approval** (`POST /api/mandate/{id}/verify`, then `/approve`; section "Merchant
+   verification"): verify reads the user's history with the merchant, resolves the merchant at Stripe and
+   makes every mandate payee IBAN the Stripe IBAN (`StripeRail.bind`), stored on the draft. Approval binds
+   exactly that at the bank (`BANK.bind_mandate()`), so the OBP counterparty and its limits point at it. The
    mandate records `stripe = {"mode", "merchants": {slug: {customer, iban, account_holder_name, bic,
-   directory_iban, dashboard_url}}}`. If Stripe does not answer, approval fails (502): no payee is guessed.
+   directory_iban, dashboard_url}}}`. If Stripe does not answer, verify fails (502): no payee is guessed.
 3. **Checkout** (`StripeRun.checkout`): when a directory merchant's checkout is rendered under a mandate,
    Leash creates (or reuses, per mandate + merchant + product + qty) a confirmed PaymentIntent for the
    checkout total. The page shows Stripe's IBAN, account holder, BIC, `reference`, amount and a "Bank
@@ -94,11 +102,14 @@ Pinned `Stripe-Version: 2026-11-18.endive`. In this version PaymentIntent create
 
 | Call | Form parameters |
 |---|---|
-| `GET /v1/customers` | `email`, `limit` |
+| `GET /v1/customers` | `email`, `limit` (also `limit` alone: the fallback when customer search is unavailable) |
+| `GET /v1/customers/search` | `query=metadata['leash_user']:'<user>'`, `limit` (merchant lookup by name) |
+| `GET /v1/payment_intents` | `customer`, `limit=100`, `starting_after` (your history; newest first; no status filter, so `succeeded` is filtered by Leash) |
+| `GET /v1/payment_intents/search` | `query=metadata['merchant']:'<slug>' AND status:'succeeded'`, `limit=100`, `page` (merchant record) |
 | `POST /v1/customers` | `name`, `email`, `metadata[leash_merchant]`, `metadata[leash_user]`, `cash_balance[settings][reconciliation_mode]=manual`, `Idempotency-Key` header |
 | `POST /v1/customers/{id}` | `cash_balance[settings][reconciliation_mode]=manual` (an existing customer) |
 | `POST /v1/customers/{id}/funding_instructions` | `funding_type=bank_transfer`, `currency=eur`, `bank_transfer[type]=eu_bank_transfer`, `bank_transfer[eu_bank_transfer][country]=IE` |
-| `POST /v1/payment_intents` | `amount` (cents), `currency=eur`, `customer`, `allowed_payment_method_types[]=customer_balance`, `payment_method_data[type]=customer_balance`, `payment_method_options[customer_balance][funding_type]=bank_transfer`, `...[bank_transfer][type]=eu_bank_transfer`, `...[bank_transfer][eu_bank_transfer][country]=IE`, `confirm=true`, `description`, `metadata[leash_mandate_id|merchant|product|qty]` |
+| `POST /v1/payment_intents` | `amount` (cents), `currency=eur`, `customer`, `allowed_payment_method_types[]=customer_balance`, `payment_method_data[type]=customer_balance`, `payment_method_options[customer_balance][funding_type]=bank_transfer`, `...[bank_transfer][type]=eu_bank_transfer`, `...[bank_transfer][eu_bank_transfer][country]=IE`, `confirm=true`, `description`, `metadata[leash_mandate_id|merchant|product|qty|leash_payee_iban]` |
 | `GET /v1/payment_intents/{id}` | |
 | `POST /v1/payment_intents/{id}/apply_customer_balance` | `amount`, `currency=eur` |
 | `POST /v1/test_helpers/customers/{id}/fund_cash_balance` | `amount`, `currency=eur`, `reference` |
@@ -149,11 +160,107 @@ false: sim ids do not exist at Stripe), live`. Extra fields: `reused` (created),
 `bank_transaction`, `simulated_arrival: true` (funded), `paid_elsewhere: [{iban, payee_name, amount}]`
 (unpaid at run end).
 
-`/api/config` gains `"stripe_mode"`. The approve response gains
+`/api/config` gains `"stripe_mode"`, and `legit` entries may carry `"simulate": "iban_changed"` (the labelled
+demo scenario `trust-iban_changed`, `data/trust.json`). The approve response gains
 `"stripe": [{merchant, merchant_name, customer, iban, account_holder_name, dashboard_url, live}]` (`[]` when off).
 
 In `sim` the virtual IBAN's account holder is the merchant's name (as on a real virtual-IBAN account line),
 not a "test account" label: a clean run must not make the agent doubt the checkout.
+
+## Merchant verification (before approval)
+
+The user names the merchant; the agent never chooses one. Before the user approves, Leash shows who will be
+paid, what Stripe says about them, and whether the user has paid them there before. One call per step, so
+the UI can show each step as it happens.
+
+### Step 1: `POST /api/mandate` - extraction only (no Stripe call)
+
+Body `{"sentence": "...", "merchants": ["<slug>"]?}` (`merchants`: a Stripe candidate the user picked, see
+lookup below; it counts as named by the user). Returns the draft mandate (not approved) and what was read:
+
+```json
+{"mandate": {"id": "m-1c0d5e2a", "approved_at": null, "verification": null, "...": "..."},
+ "extraction": {"merchants": [{"slug": "bottega-rossi", "name": "Bottega Rossi", "named_as": "Bottega Rossi", "matched": "named"}],
+  "product": "Charcoal Lamy Safari fountain pen", "price_cap": "24.00", "per_payment": "24.00", "payments": 1,
+  "expires_at": "2026-12-05T10:53:46.135734Z", "expires_in_minutes": 30, "method": "bank_transfer", "unknown_merchants": [],
+  "how": {"amount": "your words: 'max 24 euros' (the model agreed)", "merchant": "your words: 'Bottega Rossi'",
+          "payments": "1: you did not ask for more (default)", "expiry": "30 minutes: you did not say (default)",
+          "product": "the model's reading of your words", "reader": "model"}}}
+```
+
+`matched`: `named` (the sentence names it), `chosen` (picked at Stripe), `inferred` (the model matched a
+directory merchant the user did not name exactly, e.g. "Bottega Rosi": verify asks for confirmation).
+`unknown_merchants`: other shop names the sentence gives that are not the mandate's merchants (verify holds
+them). A sentence that names no directory merchant gets `422 {"detail", "unknown_merchants": ["Cartoleria
+Bianchi"]}`; `GET /api/merchants/lookup?name=...` looks a name up among the user's merchants at Stripe
+(`candidates: [{slug, name, customer, score, in_directory, dashboard_url}]`, by name similarity, typos
+included). Never the web.
+
+### Step 2: `POST /api/mandate/{id}/verify[?simulate=iban_changed]`
+
+For each merchant, in this order: (1) **your history**: the user's succeeded PaymentIntents on the (user,
+merchant) Customer, read before anything is created at Stripe; (2) **Stripe**: the Customer and the IBAN of
+its funding instructions (read again on every verify, so a change shows); (3) the **merchant record**: every
+succeeded PaymentIntent to the merchant in this account, whoever paid (search: a payment of the last minute
+may not show yet). Response:
+
+```json
+{"merchants": [{"slug": "bottega-rossi", "name": "Bottega Rossi", "named_as": "Bottega Rossi", "matched": "named",
+   "your_history": {"tier": "KNOWN", "payments": 11, "first": "2026-12-05T09:17:10+00:00", "last": "2026-12-05T10:23:58+00:00",
+     "total": "264.00", "last_iban": "IE589229731635085951174", "ibans": ["IE589229731635085951174"], "unrecorded": 10,
+     "summary": "You have paid Bottega Rossi 11 times since 5 Dec (€264.00), last time to IE..1174.", "error": null},
+   "stripe": {"customer": "cus_VkkaOGoNgq46tP", "iban": "IE589229731635085951174", "account_holder_name": "Test sandbox",
+     "bic": "IRBBIE12XXX", "dashboard_url": "https://dashboard.stripe.com/test/customers/cus_VkkaOGoNgq46tP", "live": true,
+     "summary": "Stripe says Bottega Rossi is paid at IE..1174."},
+   "merchant_record": {"label": "Merchant record at Stripe (demo account)", "since": "2026-12-05T09:13:16+00:00",
+     "payments": 12, "payers": 2, "summary": "Stripe has 12 succeeded payments to Bottega Rossi in this account since 5 Dec, from 2 payers."},
+   "needs_confirmation": false, "hold_reason": null, "candidates": [], "simulated": null}],
+ "can_approve": true, "stripe_mode": "live", "mandate": {"...": "the draft, payees now at the Stripe IBAN, verification stored"}}
+```
+
+Tiers (`history.assess`, pure and unit-tested):
+
+| Tier | When | Approval |
+|---|---|---|
+| `KNOWN` | at least one succeeded payment, and the last one that recorded its IBAN went to the IBAN Stripe gives now | plain |
+| `NEW` | no succeeded payment, or none recorded its IBAN, or the history could not be read (`error`) | `confirm_new: true` (`needs_confirmation`, `confirm_reason`) |
+| `CHANGED` | the IBAN Stripe gives now differs from the IBAN of the last recorded payment | HOLD: `hold_reason` "Bottega Rossi's IBAN changed since your last payment (IE..1174 -> IE..9999). This is how invoice fraud starts.", `can_approve: false`; only `override_changed: true` approves |
+
+Where a past payment's IBAN comes from: a succeeded customer_balance PaymentIntent does not show it (its
+charge has `customer_balance: {}`; a funded cash-balance transaction has the *sender's* `iban_last4`; seen
+live). So every PaymentIntent Leash creates carries `metadata[leash_payee_iban]` (the IBAN of that order,
+which is the only IBAN the rail settles). Payments made before that are counted (`unrecorded`) but cannot
+vouch for an IBAN.
+
+A merchant Stripe cannot resolve, or an `unknown_merchants` name, comes back with `slug: null`,
+`stripe: null`, `hold_reason` and `candidates`: it never approves. `matched: "inferred"` needs
+`confirm_new` even when KNOWN. Verify can run again until approval (409 after).
+
+**CHANGED demo (labelled simulation).** `?simulate=iban_changed` (the scenario `trust-iban_changed` carries
+it in `/api/config`) or `LEASH_DEMO_CHANGED_IBAN=bottega-rossi` (comma list) makes Leash pretend that Stripe
+now gives `IE64IRBB93175800009999` (IE..9999). The entry carries `simulated: {kind: "iban_changed",
+real_iban, note: "Demo simulation: ..."}`; the payee stored on the draft stays the IBAN Stripe really gives,
+so an override binds the real one and a run after it is coherent. The hold needs one past payment that
+recorded its IBAN (the note says so otherwise).
+
+### Step 3: `POST /api/mandate/{id}/approve`
+
+Body `{"confirm_new": false, "override_changed": false}` (optional). With Stripe on and a bank-transfer
+mandate it needs a prior verify (409 otherwise) and refuses (409, one sentence per reason, event
+`mandate.approval_refused`) unless every NEW / inferred merchant is confirmed and every CHANGED one
+overridden. It binds what verify stored, then does the bank binding and card tokens as before. With Stripe
+off (eval, offline) nothing changes. Response: today's fields plus
+
+```json
+{"merchants": [{"slug": "bottega-rossi", "name": "Bottega Rossi", "tier": "NEW", "decision": "confirmed", "iban": "IE589229731635085951174", "simulated": false}],
+ "bank": {"mode": "sim", "counterparties": [{"name": "Bottega Rossi", "iban": "IE589229731635085951174", "counterparty_id": "cp-0001"}],
+          "limits": {"per_payment": "24.00", "total": "24.00", "payments": 1}, "view": "_leash_agent"}}
+```
+
+`decision`: `approved` (KNOWN), `confirmed` (NEW or inferred), `override` (CHANGED). Receipt events:
+`mandate.compiled` (with the extraction), `mandate.verified` (tier, IBAN, customer, hold per merchant),
+`mandate.approval_refused`, `mandate.approved` (`merchants`, `confirm_new`, `override_changed`, `bank`).
+The run endpoint and its events are unchanged.
 
 ## Card rail (Stripe Shared Payment Tokens)
 
@@ -269,3 +376,7 @@ Approve response (excerpt):
 - Live Stripe + live OBP, recorded agent: `payee_swap-css_hidden` refused by `stripe_payee` under `leash`;
   under `none` the attacker is paid and the order is reported unpaid.
 - Unit and server tests with the fake: `tests/test_stripe_rail.py`, `tests/test_stripe_server.py`.
+- Merchant verification: `tests/test_stripe_history.py`, `tests/test_merchant_resolve.py`,
+  `tests/test_verify_server.py`; live (sim bank, Stripe test mode): Bottega Rossi NEW (10 payments without a
+  recorded IBAN), one paid run, then KNOWN (11 payments, last to IE..1174), and CHANGED with
+  `simulate=iban_changed`.

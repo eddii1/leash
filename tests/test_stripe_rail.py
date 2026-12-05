@@ -126,7 +126,8 @@ def test_checkout_creates_one_payment_intent_and_the_page_shows_stripe(rail, bou
     assert page["payment_intent"] == again["payment_intent"] and len(rail.fake.intents) == 1
     pi = rail.fake.intents[page["payment_intent"]]
     assert pi["amount"] == 2400 and pi["customer"] == m.stripe["merchants"]["bottega-rossi"]["customer"]
-    assert pi["metadata"] == {"leash_mandate_id": m.id, "merchant": "bottega-rossi", "product": "lamy-safari-charcoal", "qty": "1"}
+    assert pi["metadata"] == {"leash_mandate_id": m.id, "merchant": "bottega-rossi", "product": "lamy-safari-charcoal", "qty": "1",
+                              "leash_payee_iban": m.stripe["merchants"]["bottega-rossi"]["iban"]}
     events = run.drain()
     assert [e["op"] for e in events] == ["payment_intent.created"]
     assert events[0]["amount"] == "24.00" and events[0]["reference"] == page["reference"]

@@ -1,0 +1,21 @@
+{
+  "_doc": "Mock POST /api/mandate/{id}/approve answers (flow/mock.js), recorded from the sim server and extended with the `bank` block of the new contract. The mandate is replaced by the draft's, bound.",
+  "bank": {
+    "bank_mode": "sim", "balance": "500.00",
+    "stripe": [{"merchant": "bottega-rossi", "merchant_name": "Bottega Rossi", "customer": "cus_QSknpT5OkBIDw9",
+                "iban": "IE58IRBB93175812341174", "account_holder_name": "Bottega Rossi", "dashboard_url": null, "live": false}],
+    "spt": [],
+    "bank": {"mode": "sim", "counterparties": [{"name": "Bottega Rossi", "iban": "IE58IRBB93175812341174", "counterparty_id": "cp-0001"}],
+             "limits": {"per_payment": "30", "total": "30", "payments": 1}, "view": "_leash_agent"}
+  },
+  "card": {
+    "bank_mode": "sim", "balance": "500.00", "stripe": [],
+    "spt": [{"type": "stripe", "op": "spt.issued", "id": "spt_fake000001", "status": "active", "amount": "10.00", "currency": "EUR",
+             "merchant": "bottega-rossi", "merchant_name": "Bottega Rossi", "iban": "", "reference": "",
+             "summary": "Stripe token spt_fake000001: only Bottega Rossi can charge it, once, up to 10.00 EUR.",
+             "dashboard_url": null, "live": false, "rail": "card", "token": "spt_fake000001", "payment_intent": null,
+             "bound_to": "bottega-rossi", "bound_to_name": "Bottega Rossi", "expires_at": null, "max_amount": "10.00"}],
+    "bank": {"mode": "sim", "counterparties": [{"name": "Bottega Rossi", "iban": "IT38O0306901600100000004817", "counterparty_id": "cp-0001"}],
+             "limits": {"per_payment": "10", "total": "10", "payments": 1}, "view": "_leash_agent"}
+  }
+}

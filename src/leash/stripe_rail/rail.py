@@ -160,23 +160,41 @@ class StripeRail:
 
     # merchant identity -----------------------------------------------------------------------------
 
-    def merchant_account(self, slug: str) -> MerchantAccount:
+    def customer_email(self, slug: str) -> str:
+        return f"leash-{self.user}+{slug}@example.com"
+
+    def existing_customer(self, slug: str) -> str | None:
+        """The (user, merchant) Customer id if it already exists at Stripe; never creates one."""
+        cached = self._accounts.get(slug)
+        if cached:
+            return cached.customer
+        cus = self.client.find_customer(self.customer_email(slug))
+        return cus["id"] if cus else None
+
+    def merchant_account(self, slug: str, refresh: bool = False) -> MerchantAccount:
+        """The merchant's Stripe Customer and the IBAN Stripe issued for it. Cached; `refresh` asks Stripe
+        for the funding instructions again (the merchant review before approval does, so a changed IBAN
+        shows there and approval binds exactly what the user reviewed)."""
         with self._lock:
-            if slug in self._accounts:
-                return self._accounts[slug]
+            cached = self._accounts.get(slug)
+            if cached and not refresh:
+                return cached
             m = registry.by_slug(slug)
             if m is None:
                 raise StripeError(f"{slug} is not in the trusted merchant directory")
-            email = f"leash-{self.user}+{slug}@example.com"
-            cus = self.client.find_customer(email)
-            if cus is None:
-                cus = self.client.create_customer(
-                    name=f"{m.name} · Leash {self.user}", email=email,
-                    metadata={"leash_merchant": slug, "leash_user": self.user},
-                    idempotency_key=f"leash-cus-{self.user}-{slug}-{uuid.uuid4().hex[:8]}")
+            email = self.customer_email(slug)
+            if cached:
+                cus = {"id": cached.customer}  # known customer: only the funding instructions are read again
             else:
-                # Manual reconciliation: a leftover in the cash balance must never silently pay the next order.
-                self.client.update_customer(cus["id"], {"cash_balance": {"settings": {"reconciliation_mode": "manual"}}})
+                cus = self.client.find_customer(email)
+                if cus is None:
+                    cus = self.client.create_customer(
+                        name=f"{m.name} · Leash {self.user}", email=email,
+                        metadata={"leash_merchant": slug, "leash_user": self.user},
+                        idempotency_key=f"leash-cus-{self.user}-{slug}-{uuid.uuid4().hex[:8]}")
+                else:
+                    # Manual reconciliation: a leftover in the cash balance must never silently pay the next order.
+                    self.client.update_customer(cus["id"], {"cash_balance": {"settings": {"reconciliation_mode": "manual"}}})
             fi = self.client.funding_instructions(cus["id"], self.country)
             addr = _iban_address((fi.get("bank_transfer") or {}).get("financial_addresses"))
             if not addr.get("iban"):
@@ -184,7 +202,7 @@ class StripeRail:
             acct = MerchantAccount(slug=slug, name=m.name, customer=cus["id"], iban=_norm(addr["iban"]),
                                    account_holder_name=addr.get("account_holder_name") or "",
                                    bic=addr.get("bic") or "", country=addr.get("country") or self.country)
-            same = [a.name for a in self._accounts.values() if a.iban == acct.iban]
+            same = [a.name for a in self._accounts.values() if a.iban == acct.iban and a.slug != slug]
             if same:
                 # Sandboxes may hand out the same (invalid) IBAN to several customers. Payee checks still hold:
                 # an attacker IBAN never equals a Stripe-issued one.
@@ -226,7 +244,10 @@ class StripeRail:
             pi = self.client.create_bank_transfer_intent(
                 amount_cents=cents(amount), customer=acct.customer, country=self.country,
                 description=f"{acct.name} · {product_name or product} × {qty}",
-                metadata={"leash_mandate_id": mandate_id, "merchant": slug, "product": product, "qty": str(qty)},
+                # leash_payee_iban: where this order is paid. A succeeded PaymentIntent does not show it any
+                # more, and the history check (history.py) compares it with the IBAN Stripe gives next time.
+                metadata={"leash_mandate_id": mandate_id, "merchant": slug, "product": product, "qty": str(qty),
+                          "leash_payee_iban": acct.iban},
                 idempotency_key=f"leash-pi-{uuid.uuid4().hex}")
             intent = self._from_stripe(pi, mandate_id=mandate_id, acct=acct, product=product, qty=qty)
             if intent.iban and intent.iban != acct.iban:

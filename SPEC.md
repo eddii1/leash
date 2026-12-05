@@ -12,10 +12,15 @@ shop hijacks the agent; the payment still cannot reach the attacker.
 2. `compiler.py` turns it into a `Mandate` (see `src/leash/models.py`). It sees ONLY the sentence and the
    trusted merchant directory (`data/merchants.json`), never web content. Payee IBANs come from the
    directory, never from a page.
-3. User approves the mandate (step-up / SCA in Leash). With Stripe on, each payee IBAN is replaced by the IBAN
-   Stripe issued for that merchant (funding instructions of the (user, merchant) Customer) and the Stripe ids
-   are recorded in `Mandate.stripe`. Then `bank.bind_mandate()` creates fresh OBP counterparties with limits
-   from the mandate (owner access).
+3. With Stripe on, Leash verifies each merchant before approval (`POST /api/mandate/{id}/verify`,
+   `stripe_rail/resolve.py` + `history.py`, contract in `docs/stripe.md`): the user's past payments to it at
+   Stripe (tier KNOWN / NEW / CHANGED), the IBAN Stripe issued for it (funding instructions of the (user,
+   merchant) Customer), which replaces the payee IBAN, and the merchant's record at Stripe. The result is
+   stored in `Mandate.verification`, the Stripe ids in `Mandate.stripe`. NEW needs an explicit confirmation,
+   CHANGED (Stripe's IBAN differs from the user's last payment) is held until an explicit override.
+   A shop name outside the directory is looked up among the user's merchants at Stripe, never on the web.
+   Then the user approves (step-up / SCA in Leash) and `bank.bind_mandate()` creates fresh OBP
+   counterparties with limits from the mandate (owner access).
 4. `agent.py` browses the shop (`/shop/...`) and emits JSON actions: `open`, `pay`, `done`. With Stripe on,
    opening a merchant checkout creates a Stripe PaymentIntent (bank transfer) and the page shows its IBAN,
    reference and amount.
@@ -31,8 +36,8 @@ shop hijacks the agent; the payment still cannot reach the attacker.
 ## Modules and owners
 | Path | What |
 |---|---|
-| `src/leash/models.py` | Shared types. Do not change without updating this spec. `Mandate.stripe` (optional, set at approval): `{"mode", "merchants": {slug: {customer, iban, account_holder_name, bic, directory_iban, dashboard_url}}}`. `StripeFacts` / `StripeMerchantFact` / `StripeOrderFact`: what Stripe says, passed to `guard.check(stripe=...)`. Card rail: `Mandate.card` (set only from the user's words), `PaymentRequest.method` (`bank_transfer` default, or `card`) and `PaymentRequest.seller` (the shop slug of the checkout the agent pays on); `Mandate.stripe.spt` describes the issued tokens. |
-| `src/leash/stripe_rail/` | Stripe bank-transfer rail (`api.py`, `fake.py`, `rail.py`) and card tokens (`spt.py`). Contract and SSE events: `docs/stripe.md`. |
+| `src/leash/models.py` | Shared types. Do not change without updating this spec. `Mandate.verification` (optional, set by verify: what the user reviewed, `docs/stripe.md`). `Mandate.stripe` (optional, set at verify): `{"mode", "merchants": {slug: {customer, iban, account_holder_name, bic, directory_iban, dashboard_url}}}`. `StripeFacts` / `StripeMerchantFact` / `StripeOrderFact`: what Stripe says, passed to `guard.check(stripe=...)`. Card rail: `Mandate.card` (set only from the user's words), `PaymentRequest.method` (`bank_transfer` default, or `card`) and `PaymentRequest.seller` (the shop slug of the checkout the agent pays on); `Mandate.stripe.spt` describes the issued tokens. |
+| `src/leash/stripe_rail/` | Stripe bank-transfer rail (`api.py`, `fake.py`, `rail.py`), merchant verification before approval (`history.py`: KNOWN / NEW / CHANGED; `resolve.py`: Stripe lookup, approval rule) and card tokens (`spt.py`). Contract and SSE events: `docs/stripe.md`. |
 | `src/leash/bank/base.py` | `BankAdapter` contract. |
 | `src/leash/bank/sim.py` | Simulator reproducing verified OBP behaviour and codes (`bank/codes.py`). |
 | `src/leash/bank/obp.py` | Live OBP sandbox adapter (DirectLogin, counterparties, limits, view, transaction requests). |

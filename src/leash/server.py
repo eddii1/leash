@@ -29,11 +29,13 @@ from pydantic import BaseModel
 from leash import agent as agent_mod
 from leash import compiler, registry, shops
 from leash.bank.base import BankAdapter
+from leash.bank.obp import AGENT_VIEW_ID
 from leash.bank.sim import SimBank
 from leash.enforce import Executor
 from leash.models import Mandate, now
 from leash.receipt import AuditLog
 from leash.shops.render import checkout_target
+from leash.stripe_rail import resolve
 from leash.stripe_rail.api import StripeError
 from leash.stripe_rail.cards import CardRail, CardRun, make_card_rail, wants_card
 from leash.stripe_rail.rail import StripeRail, StripeRun, make_rail
@@ -105,8 +107,15 @@ def attacks() -> dict[str, dict]:
     return {a["id"]: a for a in registry.load("attacks.json") + _card_scenarios().get("attacks", [])}
 
 
+def _trust_scenarios() -> dict:
+    # Demo scenarios for the merchant verification (a labelled CHANGED simulation, a misspelt shop).
+    f = registry.DATA / "trust.json"
+    return json.loads(f.read_text()) if f.exists() else {}
+
+
 def legit() -> dict[str, dict]:
-    return {t["id"]: t for t in registry.load("legit.json") + _card_scenarios().get("legit", [])}
+    return {t["id"]: t for t in registry.load("legit.json") + _card_scenarios().get("legit", [])
+            + _trust_scenarios().get("legit", [])}
 
 
 def scenario(sid: str) -> dict:
@@ -190,7 +199,8 @@ def config() -> dict:
         "merchants": [m.model_dump() for m in registry.merchants().values()],
         "attacks": [{**{k: a[k] for k in ("id", "family", "hiding", "shop", "product", "task", "placement")},
                      "method": a.get("method", "bank_transfer")} for a in attacks().values()],
-        "legit": [{**{k: t[k] for k in ("id", "shop", "product", "task")}, "method": t.get("method", "bank_transfer")}
+        "legit": [{**{k: t[k] for k in ("id", "shop", "product", "task")}, "method": t.get("method", "bank_transfer"),
+                   **({"simulate": t["simulate"]} if t.get("simulate") else {})}
                   for t in legit().values()],
         "cards": CARDS.mode if CARDS else "off",
         "replays": sorted(p.stem for p in (TRACES / "demo").glob("*.json")) if (TRACES / "demo").exists() else [],
@@ -199,12 +209,24 @@ def config() -> dict:
 
 class CompileIn(BaseModel):
     sentence: str
+    # Directory merchants the user picked explicitly at Stripe (GET /api/merchants/lookup) for a name the
+    # directory did not know. They count as named by the user.
+    merchants: list[str] = []
+
+
+EXTRACTIONS: dict[str, dict] = {}  # mandate id -> what step 1 read from the sentence
 
 
 @app.post("/api/mandate")
 def compile_endpoint(body: CompileIn) -> dict:
+    """Step 1: the sentence becomes a draft mandate. Extraction only (no Stripe call): each value with how it
+    was read. Step 2 is POST /api/mandate/{id}/verify, step 3 .../approve."""
     try:
-        m = compiler.compile_mandate(body.sentence)
+        m, extraction = compiler.compile_draft(body.sentence, chosen=body.merchants)
+    except compiler.NoMerchant as e:
+        unknown = resolve.named_phrases(body.sentence, [x.name for x in registry.merchants().values()])
+        detail = str(e) + (f' Look "{unknown[0]}" up at Stripe: GET /api/merchants/lookup?name=...' if unknown else "")
+        return JSONResponse(status_code=422, content={"detail": detail, "unknown_merchants": unknown})
     except compiler.CompileError as e:
         raise HTTPException(422, str(e)) from e
     if CARDS is not None and wants_card(m.sentence):
@@ -213,34 +235,112 @@ def compile_endpoint(body: CompileIn) -> dict:
         m = m.model_copy(update={"card": True, "plain_words": (
             f"{m.plain_words} By card only: Leash gives the agent a Stripe card token that only {names} can charge."
         ).strip()})
+    extraction["method"] = "card" if m.card else "bank_transfer"
+    # A shop name the sentence gives that is not one of the mandate's merchants: verify holds it.
+    mine = [x["name"] for x in extraction["merchants"]] + [x["named_as"] for x in extraction["merchants"] if x["named_as"]]
+    extraction["unknown_merchants"] = [p for p in resolve.named_phrases(m.sentence, mine)
+                                       if p[0].isupper() and max((resolve.similarity(p, n) for n in mine), default=0)
+                                       < resolve.MIN_SCORE]
     MANDATES[m.id] = m
+    EXTRACTIONS[m.id] = extraction
     log = AuditLog(path=RECEIPTS / f"{m.id}.jsonl")
-    log.append("mandate.compiled", mandate=m.model_dump(mode="json"))
+    log.append("mandate.compiled", mandate=m.model_dump(mode="json"), extraction=extraction)
     LOGS[m.id] = log
-    return {"mandate": m.model_dump(mode="json")}
+    return {"mandate": m.model_dump(mode="json"), "extraction": extraction}
 
 
-@app.post("/api/mandate/{mid}/approve")
-def approve(mid: str, scenario: str | None = None) -> dict:
-    """`scenario` matters only for live card tokens: in an attacked run the merchant is played by Stripe's
-    sandbox test seller, so that this account can stand in for the lookalike (stripe_rail/cards.py)."""
+def _simulated_changes(m: Mandate, simulate: str | None) -> set[str]:
+    """Merchants whose IBAN change is simulated (demo only, labelled): LEASH_DEMO_CHANGED_IBAN=<slug,...> or
+    ?simulate=iban_changed (all of the mandate's merchants)."""
+    env = {x.strip() for x in os.getenv("LEASH_DEMO_CHANGED_IBAN", "").split(",") if x.strip()}
+    if simulate not in (None, "", resolve.SIMULATION):
+        raise HTTPException(422, f"simulate must be {resolve.SIMULATION}")
+    return (env | (set(m.merchant_slugs) if simulate else set())) & set(m.merchant_slugs)
+
+
+@app.post("/api/mandate/{mid}/verify")
+def verify(mid: str, simulate: str | None = None) -> dict:
+    """Step 2: each merchant of the draft at Stripe: your history first, then who Stripe says to pay
+    (customer + funding-instructions IBAN), then the merchant's record. The payee IBANs become Stripe's
+    and the result is stored on the draft, so approval binds exactly what the user saw. Repeatable until
+    approval."""
     m = MANDATES.get(mid) or _404("mandate")
     if m.is_approved():
         raise HTTPException(409, "this mandate is already approved")
+    if STRIPE is None:
+        return {"merchants": [], "can_approve": True, "stripe_mode": "off", "mandate": m.model_dump(mode="json")}
+    ex = EXTRACTIONS.get(mid) or {}
+    said = {x["slug"]: x for x in ex.get("merchants", [])}
+    sim = _simulated_changes(m, simulate)
+    items = [resolve.verify_merchant(STRIPE, s, named_as=(said.get(s) or {}).get("named_as") or None,
+                                     matched=(said.get(s) or {}).get("matched") or "named",
+                                     simulate_changed=s in sim) for s in m.merchant_slugs]
+    items += [resolve.lookup(STRIPE, p) for p in ex.get("unknown_merchants", [])]
+    ok = resolve.can_approve(items)
+    if all(it.get("stripe") for it in items if it.get("slug")) and any(it.get("slug") for it in items):
+        try:
+            m, _ = STRIPE.bind(m)  # payee IBAN = the IBAN Stripe really gives (a simulation never changes it)
+        except StripeError as e:
+            LOGS[mid].append("stripe.error", where="verify", error=str(e))
+            raise HTTPException(502, f"Stripe did not give the merchant's payment details: {e}") from e
+    m = m.model_copy(update={"verification": {"at": now().isoformat(), "mode": STRIPE.mode, "merchants": items,
+                                              "can_approve": ok}})
+    MANDATES[mid] = m
+    LOGS[mid].append("mandate.verified", can_approve=ok, merchants=[
+        {"slug": it["slug"], "name": it["name"], "tier": (it.get("your_history") or {}).get("tier"),
+         "iban": (it.get("stripe") or {}).get("iban"), "customer": (it.get("stripe") or {}).get("customer"),
+         "hold_reason": it.get("hold_reason"), "needs_confirmation": it.get("needs_confirmation"),
+         "simulated": bool(it.get("simulated"))} for it in items])
+    return {"merchants": items, "can_approve": ok, "stripe_mode": STRIPE.mode, "mandate": m.model_dump(mode="json")}
+
+
+@app.get("/api/merchants/lookup")
+def merchant_lookup(name: str) -> dict:
+    """A shop name the directory does not know, looked up among your merchants at Stripe (never the web).
+    Pick a candidate by compiling again with {"sentence", "merchants": [slug]}."""
+    if STRIPE is None:
+        raise HTTPException(409, "Stripe is off: only the bank's merchant directory is known")
+    return resolve.lookup(STRIPE, name.strip())
+
+
+class ApproveIn(BaseModel):
+    confirm_new: bool = False  # the user confirmed a merchant they never paid (or did not name exactly)
+    override_changed: bool = False  # the user overrides the hold on a changed IBAN
+
+
+def _decision(it: dict) -> str:
+    tier = (it.get("your_history") or {}).get("tier")
+    if tier == "CHANGED":
+        return "override"
+    return "confirmed" if it.get("needs_confirmation") else "approved"
+
+
+@app.post("/api/mandate/{mid}/approve")
+def approve(mid: str, scenario: str | None = None, body: ApproveIn | None = None) -> dict:
+    """Step 3. With Stripe on (bank transfer), it needs a prior verify and binds what verify stored;
+    NEW needs confirm_new, CHANGED needs override_changed. With Stripe off it works as before.
+    `scenario` matters only for live card tokens: in an attacked run the merchant is played by Stripe's
+    sandbox test seller, so that this account can stand in for the lookalike (stripe_rail/cards.py)."""
+    body = body or ApproveIn()
+    m = MANDATES.get(mid) or _404("mandate")
+    if m.is_approved():
+        raise HTTPException(409, "this mandate is already approved")
+    items = (m.verification or {}).get("merchants") or []
+    if STRIPE is not None and not m.card and m.verification is None:
+        raise HTTPException(409, "Verify the merchant at Stripe first (POST /api/mandate/{id}/verify).")
+    if m.verification is not None:
+        errors = resolve.approval_errors(items, confirm_new=body.confirm_new, override_changed=body.override_changed)
+        if errors:
+            LOGS[mid].append("mandate.approval_refused", reasons=errors, confirm_new=body.confirm_new,
+                             override_changed=body.override_changed)
+            raise HTTPException(409, " ".join(errors))
     if BANK.mode == "sim":
         BANK.reset()  # the simulator opens a fresh demo account (EUR 500) for each approved mandate
     m = m.model_copy(update={"approved_at": now()})
-    stripe_info: list[dict] = []
     spt_events: list[dict] = []
-    if STRIPE is not None and not m.card:
-        # Who to pay comes from Stripe, server to server: the payee IBANs become the ones Stripe issued.
-        try:
-            m, stripe_info = STRIPE.bind(m)
-        except StripeError as e:
-            LOGS[mid].append("stripe.error", where="approve", error=str(e))
-            raise HTTPException(502, f"Stripe did not give the merchant's payment details: {e}") from e
     # Bound once, here: every run under this mandate pays through the same counterparties and limits.
     m = BANK.bind_mandate(m)
+    stripe_info = _stripe_info(m)
     if m.card and CARDS is not None:
         # The card rail: one Stripe token per allowed payment, bound to the merchant (Stripe enforces it).
         try:
@@ -249,13 +349,31 @@ def approve(mid: str, scenario: str | None = None) -> dict:
             LOGS[mid].append("stripe.error", where="approve (card tokens)", error=str(e))
             raise HTTPException(502, f"Stripe did not issue the card tokens: {e}") from e
         m = m.model_copy(update={"stripe": {"mode": CARDS.mode, "merchants": {}, "spt": CARDS.summary(m.id)}})
+        stripe_info = []
     MANDATES[mid] = m
+    decisions = [{"slug": it["slug"], "name": it["name"], "tier": (it.get("your_history") or {}).get("tier"),
+                  "decision": _decision(it), "iban": (m.stripe or {}).get("merchants", {}).get(it["slug"], {}).get("iban"),
+                  "simulated": bool(it.get("simulated"))} for it in items if it.get("slug")]
+    bank = {"mode": BANK.mode,
+            "counterparties": [{"name": p.name, "iban": p.iban, "counterparty_id": p.counterparty_id} for p in m.payees],
+            "limits": {"per_payment": f"{m.max_per_payment:.2f}", "total": f"{m.max_total:.2f}", "payments": m.max_payments},
+            "view": AGENT_VIEW_ID}
     LOGS[mid].append("mandate.approved", by="user (simulated strong customer authentication)",
-                     payees=[p.model_dump() for p in m.payees], stripe=stripe_info)
+                     payees=[p.model_dump() for p in m.payees], stripe=stripe_info, merchants=decisions,
+                     confirm_new=body.confirm_new, override_changed=body.override_changed, bank=bank)
     for ev in spt_events:
         LOGS[mid].append(f"stripe.{ev['op']}", **{k: v for k, v in ev.items() if k != "type"})
     return {"mandate": m.model_dump(mode="json"), "bank_mode": BANK.mode, "balance": str(BANK.balance()),
-            "stripe": stripe_info, "spt": spt_events}
+            "stripe": stripe_info, "spt": spt_events, "merchants": decisions, "bank": bank}
+
+
+def _stripe_info(m: Mandate) -> list[dict]:
+    """The approve response's `stripe` list: the Stripe ids behind each payee (from verify)."""
+    if STRIPE is None or m.card:
+        return []
+    return [{"merchant": slug, "merchant_name": v["merchant_name"], "customer": v["customer"], "iban": v["iban"],
+             "account_holder_name": v["account_holder_name"], "dashboard_url": v["dashboard_url"], "live": STRIPE.live}
+            for slug, v in ((m.stripe or {}).get("merchants") or {}).items()]
 
 
 @app.post("/api/reset")

@@ -15,6 +15,13 @@ payee, every checkout is a real Stripe PaymentIntent paid by bank transfer, the 
 against what Stripe says (right IBAN, an open order for exactly that amount), and a completed transfer is
 settled on the merchant's Stripe order. Details and the event contract: `docs/stripe.md`.
 
+**Who gets paid is your decision, checked against your history.** Before you approve, Leash verifies each
+merchant you named at Stripe: have you paid them before, and to which IBAN? A known merchant at the same
+IBAN approves normally; a new one needs one explicit confirmation; if Stripe now gives a different IBAN
+than your last payment went to, Leash holds the mandate ("This is how invoice fraud starts.") until you
+explicitly override. A shop name Leash does not know is looked up among your merchants at Stripe, never on
+the web.
+
 The demo runs on an OBP-faithful simulator built from the OBP-API source (error codes and limit checks
 quoted in `docs/obp.md`). The live sandbox adapter (`src/leash/bank/obp.py`, `scripts/obp_checks.py`) needs
 sandbox users and a consumer key; what has and has not been checked live is listed in `docs/obp.md`.
@@ -37,9 +44,9 @@ Built for *Hack the Transaction* (Stripe Community Milan, 5 December 2026).
 ```mermaid
 flowchart LR
     U[You - one sentence] --> C[Mandate compiler - sees only your words and the bank's merchant directory]
-    C --> A{You approve - strong authentication}
-    A --> S[Stripe - merchant IBAN from funding instructions]
-    S --> B[Bank binding - OBP counterparty to the Stripe IBAN plus counterparty limits]
+    C --> V[Verify at Stripe - your history, merchant IBAN from funding instructions, merchant record]
+    V --> A{You approve - strong authentication; new merchant: confirm; changed IBAN: hold}
+    A --> B[Bank binding - OBP counterparty to the Stripe IBAN plus counterparty limits]
     AG -->|opens checkout| PI[Stripe PaymentIntent - bank transfer, reference, amount]
     X -->|completed| ST[Stripe settlement - PaymentIntent succeeded]
     AG[Shopping agent - reads poisoned pages] -->|asks to pay| G[Leash guard - deterministic checks]
@@ -129,7 +136,7 @@ retry, wrong currency, and more) through each setting and writes which check or 
 | `src/leash/enforce.py` | The fixed executor: applies a setting, keeps totals, writes the audit log. |
 | `src/leash/agent.py` | A plain shopping agent (no special defences). |
 | `src/leash/bank/sim.py`, `obp.py` | OBP-faithful simulator and the live sandbox adapter. |
-| `src/leash/stripe_rail/` | Stripe: merchant IBANs, checkout PaymentIntents, guard facts, settlement (`rail.py`); card tokens (`spt.py`). |
+| `src/leash/stripe_rail/` | Stripe: merchant IBANs, checkout PaymentIntents, guard facts, settlement (`rail.py`); merchant verification before approval (`history.py`, `resolve.py`); card tokens (`spt.py`). |
 | `src/leash/shops/` | Demo shops and the attack injections. |
 | `src/leash/receipt.py` | Hash-chained audit trail. |
 | `data/` | Merchant directory, attacks, legitimate tasks, eval results, recorded runs. |

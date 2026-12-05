@@ -54,6 +54,8 @@ def client(monkeypatch, tmp_path):
         return m
 
     monkeypatch.setattr(compiler, "compile_mandate", fake_compile)
+    monkeypatch.setattr(compiler, "compile_draft", lambda sentence, model=None, chosen=None: (
+        (m := fake_compile(sentence)), compiler.extraction_of(m)))
     return TestClient(server.app)
 
 

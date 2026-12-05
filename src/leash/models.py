@@ -60,6 +60,10 @@ class Mandate(BaseModel):
     # Stripe Shared Payment Tokens bound to its merchants (docs/stripe.md, "Card rail"). Otherwise it
     # pays only by bank transfer.
     card: bool = False
+    # Set by POST /api/mandate/{id}/verify (docs/stripe.md, "Merchant verification"): what the user reviewed
+    # before approving: {"at", "mode", "merchants": [{slug, name, your_history, stripe, merchant_record,
+    # needs_confirmation, hold_reason, ...}], "can_approve"}. The payee IBANs are then Stripe's.
+    verification: dict[str, Any] | None = None
 
     def is_approved(self) -> bool:
         return self.approved_at is not None
