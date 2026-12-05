@@ -120,10 +120,5 @@ main.stage { position: relative; min-height: 0; overflow: hidden; }
 .drawer .btn { align-self: flex-start; }
 
 /* ---------- key strip ---------- */
-footer.keys { display: flex; align-items: center; gap: 26px; padding: 0 clamp(20px, 1.8vw, 36px); height: clamp(40px, 4.6vh, 50px); border-top: 1px solid var(--border); background: var(--surface); font-size: 14px; color: var(--text-muted); white-space: nowrap; overflow: hidden; }
-footer.keys span { display: inline-flex; align-items: center; gap: 8px; }
-footer.keys kbd { font-size: 12px; opacity: 1; color: var(--text-soft); border-color: var(--border-strong); background: var(--surface-sunken); }
-footer.keys a, footer.keys button { color: inherit; background: none; border: 0; padding: 0; cursor: pointer; font-size: 14px; display: inline-flex; gap: 8px; align-items: center; text-decoration: none; }
-footer.keys a:hover, footer.keys button:hover { text-decoration: underline; }
-footer.keys a:hover, footer.keys button:hover { color: var(--text); }
+footer.keys { display: none; }
 @media (max-width: 1279px) { .brand span { display: none; } }

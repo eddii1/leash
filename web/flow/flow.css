@@ -10,8 +10,9 @@ i.dot { font-style: normal; color: var(--slate-400); margin: 0 .45em; }
 .askwrap { width: min(1120px, 100%); margin: 0 auto; padding-bottom: 4vh; }
 .ask .hero { font-size: var(--fs-hero); font-weight: var(--fw-display); letter-spacing: -.025em; line-height: 1.05; margin: 0 0 clamp(24px, 4vh, 44px); }
 .chat { background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-md); border-radius: var(--radius-xl); padding: clamp(18px, 2.6vh, 28px) clamp(20px, 1.8vw, 32px) clamp(14px, 2vh, 22px); transition: border-color .2s, box-shadow .2s; animation-delay: .08s; }
-.chat:focus-within { border-color: var(--stripe-border); box-shadow: var(--focus), var(--shadow-md); }
+.chat:focus-within { border-color: var(--border); box-shadow: var(--shadow-md); }
 .chat textarea { display: block; width: 100%; resize: none; border: 0; outline: none; background: transparent; font-size: var(--fs-lead); line-height: 1.4; font-weight: 500; color: var(--paper); padding: 0; margin: 0 0 clamp(14px, 2.2vh, 24px); overflow: hidden; min-height: 2.8em; }
+.chat textarea:focus-visible { box-shadow: none; }
 .chat textarea::placeholder { color: var(--slate-400); }
 .chatfoot { display: flex; align-items: center; gap: 20px; }
 .chatfoot .hint { flex: 1; color: var(--mute); font-size: var(--fs-small); line-height: 1.4; }
