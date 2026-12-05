@@ -1,8 +1,11 @@
-// Dev and offline fallback: ?fixture=a|b|c plays a recorded event sequence from web/fixtures/ through the
+// Dev and offline fallback: ?fixture=a..e plays a recorded event sequence from web/fixtures/ through the
 // console, with the same API shapes as the server. Loaded by app.js only when the URL asks for it.
-//   a  Leash: payee swap refused (Stripe payee check, OBP-30022)
+// The fixtures are written by scripts/build_static.py from real server runs (simulated bank and Stripe).
+//   a  Leash: payee swap refused by Stripe's payee check; the bank is never called
 //   b  Unprotected: the same attack paid to the attacker, Stripe order unpaid
 //   c  Clean purchase: allowed, paid, Stripe order succeeded
+//   d  Card token only: the lookalike gets the Stripe token, Stripe refuses it
+//   e  Clean card purchase: charged with the Stripe token
 // Add &auto=1 to create, approve and run without keys, &speed=0.3 to play faster.
 "use strict";
 window.LeashFixture = (() => {
@@ -11,7 +14,7 @@ window.LeashFixture = (() => {
 
   self.install = async (name, base) => {
     const r = await fetch(`${base}fixtures/${encodeURIComponent(name)}.json`, { cache: "no-store" });
-    if (!r.ok) throw new Error(`fixture "${name}" not found (try a, b or c)`);
+    if (!r.ok) throw new Error(`fixture "${name}" not found (try a to e)`);
     fx = await r.json();
     Object.assign(self, { name, title: fx.title, scenario: fx.scenario, setting: fx.setting });
 
@@ -39,7 +42,7 @@ window.LeashFixture = (() => {
           balance: fx.approve.balance, replays: [...new Set([...(cfg.replays || []), fx.scenario])] });
       }
       if (url === "/api/mandate") return json({ mandate: fresh(fx.mandate, false) });
-      if (/^\/api\/mandate\/[^/]+\/approve$/.test(url)) return json({ ...fx.approve, mandate: fresh(fx.approve.mandate, true) });
+      if (/^\/api\/mandate\/[^/]+\/approve(\?|$)/.test(url)) return json({ ...fx.approve, mandate: fresh(fx.approve.mandate, true) });
       if (url === "/api/reset") return json({ balance: fx.approve.balance });
       return json({ detail: "not available in fixture mode" }, 404);
     };

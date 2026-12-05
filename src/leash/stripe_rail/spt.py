@@ -30,9 +30,10 @@ import itertools
 import os
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from decimal import ROUND_DOWN, Decimal
 from typing import Any, Literal, Protocol
+from zoneinfo import ZoneInfo
 
 import httpx
 
@@ -52,7 +53,8 @@ _ZERO_DECIMAL = frozenset(
     ["BIF", "CLP", "DJF", "GNF", "JPY", "KMF", "KRW", "MGA", "PYG", "RWF", "UGX", "VND", "VUV", "XAF", "XOF", "XPF"]
 )
 
-Op = Literal["spt.issued", "spt.charged", "spt.declined", "spt.revoked"]
+# card.charged: a charge with the card itself (no token), what any seller holding the card can do.
+Op = Literal["spt.issued", "spt.charged", "spt.declined", "spt.revoked", "card.charged"]
 TokenStatus = Literal["active", "requires_action", "deactivated"]
 DeactivatedReason = Literal["consumed", "expired", "resolved", "revoked"]
 Refusal = Literal["wrong_seller", "over_limit", "wrong_currency", "deactivated", "not_issued", "other"]
@@ -233,6 +235,8 @@ class SptRail(Protocol):
 
     def revoke(self, token_id: str) -> RailAnswer: ...
 
+    def charge_card(self, *, amount: int, currency: str, seller_profile: str) -> RailAnswer: ...
+
 
 class SptError(RuntimeError):
     """The rail could not give an answer (configuration, transport, or a reply that is not JSON)."""
@@ -318,6 +322,10 @@ class FakeSpt:
         code, msg = _refusal(key, **fmt_args)
         return RailAnswer(False, token_id, t.status if t else None, t.reason if t else None,
                           error_code=code or "invalid_request_error", error_message=msg)
+
+    def charge_card(self, *, amount: int, currency: str, seller_profile: str) -> RailAnswer:
+        """The card itself, no token: Stripe accepts any seller (test card, always succeeds)."""
+        return RailAnswer(True, "", payment_intent=f"pi_fake{next(self._ids):06d}", payment_status="succeeded")
 
     def revoke(self, token_id: str) -> RailAnswer:
         t = self._tokens.get(token_id)
@@ -445,6 +453,25 @@ class StripeSpt:
                           error_code=f"payment_intent_{status}", error_message=f"PaymentIntent is {status}",
                           request_id=rid)
 
+    def charge_card(self, *, amount: int, currency: str, seller_profile: str) -> RailAnswer:
+        """The card itself, no token (`pm_card_visa`): any account can charge it. This account sends the
+        charge; for any seller other than `own_profile` it stands in for that seller (stand_in=True)."""
+        code, body, rid = self._post("/v1/payment_intents", {
+            "amount": amount,
+            "currency": currency.lower(),
+            "payment_method": "pm_card_visa",
+            "confirm": "true",
+            "automatic_payment_methods[enabled]": "true",
+            "automatic_payment_methods[allow_redirects]": "never",
+        })
+        stand_in = seller_profile != self.own_profile
+        if code != 200:
+            return replace(self._error("", body, rid), stand_in=stand_in)
+        status = body.get("status", "")
+        return RailAnswer(status == "succeeded", "", payment_intent=body.get("id"), payment_status=status,
+                          request_id=rid, stand_in=stand_in,
+                          error_code=None if status == "succeeded" else f"payment_intent_{status}")
+
     def revoke(self, token_id: str) -> RailAnswer:
         path = (f"/v1/test_helpers/shared_payment/granted_tokens/{token_id}/revoke"
                 if self._bound.get(token_id, self.own_profile) == self.own_profile
@@ -484,7 +511,8 @@ def _payee_name(mandate: Mandate, merchant: str) -> str:
 
 
 def _when(at: datetime) -> str:
-    return at.astimezone(UTC).strftime("%d %b %H:%M UTC")
+    # Milan time, as the mandate and the console show it.
+    return at.astimezone(ZoneInfo("Europe/Rome")).strftime("%H:%M on %d %b")
 
 
 def token_caps(mandate: Mandate) -> list[Decimal]:
@@ -597,6 +625,33 @@ def charge_as_seller(
     summary = f"Stripe refused {label} charging {money}: {_why(reason, grant, token, label, cur, ans.error_message)}."
     return SptResult("spt.declined", token.id, ans.payment_status or "refused", amount, cur, who, summary,
                      _dashboard(ans, live), live, reason=reason, payment_intent=ans.payment_intent,
+                     error_code=ans.error_code, error_message=ans.error_message, request_id=ans.request_id,
+                     stand_in=ans.stand_in)
+
+
+def charge_card(
+    amount: Decimal,
+    currency: str,
+    seller_profile: str,
+    *,
+    rail: SptRail,
+    seller: str,
+    seller_name: str = "",
+) -> SptResult:
+    """`seller` charges `amount` with the card itself (no token): what any shop holding the card number
+    can do. Used when the agent holds the card (no Leash lock), to show the difference a token makes."""
+    cur = currency.upper()
+    ans = rail.charge_card(amount=to_minor(amount, cur), currency=cur, seller_profile=seller_profile)
+    money = f"{fmt(amount, cur)} {cur}"
+    label = seller_name or seller
+    if ans.ok:
+        summary = f"{label} charged {money} to your card; with the card itself Stripe accepts any seller."
+        return SptResult("card.charged", "", ans.payment_status or "succeeded", amount, cur, seller, summary,
+                         _dashboard(ans, rail.live), rail.live, payment_intent=ans.payment_intent,
+                         request_id=ans.request_id, stand_in=ans.stand_in)
+    summary = f"Stripe refused {label} charging {money} to your card: {ans.error_message or ans.error_code}."
+    return SptResult("spt.declined", "", ans.payment_status or "refused", amount, cur, seller, summary,
+                     _dashboard(ans, rail.live), rail.live, reason="other", payment_intent=ans.payment_intent,
                      error_code=ans.error_code, error_message=ans.error_message, request_id=ans.request_id,
                      stand_in=ans.stand_in)
 

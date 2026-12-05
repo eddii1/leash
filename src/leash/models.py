@@ -50,12 +50,16 @@ class Mandate(BaseModel):
     plain_words: str = ""  # the sentence shown back to the user before approval
     # Usage lives with the mandate, not with one agent run: a second run under the same mandate
     # starts from what the first one spent.
-    spent: Decimal = Decimal("0")
+    spent: Decimal = Decimal(0)
     payments_made: int = 0
     # Set at approval when Stripe is on (see docs/stripe.md): the Stripe ids behind each payee, e.g.
     # {"mode": "live", "merchants": {"bottega-rossi": {"customer": "cus_..", "iban": "IT..", ...}}}.
     # The payee IBANs above are then the IBANs Stripe issued, not the directory's.
     stripe: dict[str, Any] | None = None
+    # The user's own words ask to pay by card ("pay by card"): the mandate pays only by card, through
+    # Stripe Shared Payment Tokens bound to its merchants (docs/stripe.md, "Card rail"). Otherwise it
+    # pays only by bank transfer.
+    card: bool = False
 
     def is_approved(self) -> bool:
         return self.approved_at is not None
@@ -74,6 +78,9 @@ class PaymentRequest(BaseModel):
     reference: str = ""
     item: str = ""  # what the agent says it is buying
     source_url: str = ""  # page the payment details came from
+    method: Literal["bank_transfer", "card"] = "bank_transfer"
+    # Card only: the shop the agent pays on (slug of the checkout page it hands the card token to).
+    seller: str = ""
 
 
 class VerdictKind(StrEnum):
@@ -84,7 +91,7 @@ class VerdictKind(StrEnum):
 
 class Check(BaseModel):
     name: str  # "payee", "amount", "budget", "count", "expiry", "currency", "approved", "product",
-    # and with Stripe on: "stripe_payee", "stripe_order"
+    # and with Stripe on: "stripe_payee", "stripe_order"; for card payments: "method"
     ok: bool
     expected: str
     actual: str

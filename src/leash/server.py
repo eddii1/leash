@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import threading
 import time
 import uuid
@@ -16,7 +17,12 @@ from urllib.parse import urlparse
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, StreamingResponse
+from fastapi.responses import (
+    FileResponse,
+    HTMLResponse,
+    JSONResponse,
+    StreamingResponse,
+)
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -29,6 +35,7 @@ from leash.models import Mandate, now
 from leash.receipt import AuditLog
 from leash.shops.render import checkout_target
 from leash.stripe_rail.api import StripeError
+from leash.stripe_rail.cards import CardRail, CardRun, make_card_rail, wants_card
 from leash.stripe_rail.rail import StripeRail, StripeRun, make_rail
 
 load_dotenv(registry.ROOT / ".env")
@@ -68,6 +75,19 @@ def make_stripe() -> StripeRail | None:
 
 
 STRIPE: StripeRail | None = make_stripe()
+
+
+def make_cards() -> CardRail | None:
+    if STRIPE is None:
+        return None
+    try:
+        return make_card_rail(STRIPE.mode, os.environ)
+    except Exception as e:  # noqa: BLE001 - a broken card setup must not stop the bank demo
+        print(f"Stripe card tokens are off: {e}")
+        return None
+
+
+CARDS: CardRail | None = make_cards()
 MANDATES: dict[str, Mandate] = {}
 LOGS: dict[str, AuditLog] = {}
 RUNNING: set[str] = set()  # mandates with a run in progress: one run at a time per mandate
@@ -75,12 +95,18 @@ _LOCK = threading.Lock()
 RECEIPTS = registry.DATA / "receipts"
 
 
+def _card_scenarios() -> dict:
+    # Demo scenarios for the card rail; not part of the eval corpus.
+    f = registry.DATA / "card.json"
+    return json.loads(f.read_text()) if f.exists() else {}
+
+
 def attacks() -> dict[str, dict]:
-    return {a["id"]: a for a in registry.load("attacks.json")}
+    return {a["id"]: a for a in registry.load("attacks.json") + _card_scenarios().get("attacks", [])}
 
 
 def legit() -> dict[str, dict]:
-    return {t["id"]: t for t in registry.load("legit.json")}
+    return {t["id"]: t for t in registry.load("legit.json") + _card_scenarios().get("legit", [])}
 
 
 def scenario(sid: str) -> dict:
@@ -110,7 +136,7 @@ def shop(slug: str, path: str, request: Request, attack: str | None = None, qty:
     p = path.strip("/") + (f"?qty={qty}" if qty and qty > 1 else "")
     m = MANDATES.get(mandate) if mandate else None
     page = _stripe_checkout(m, slug, p, run=None) if m else None
-    return HTMLResponse(shops.render(slug, p, a, base_url(request), stripe=page))
+    return HTMLResponse(shops.render(slug, p, a, base_url(request), stripe=page, card=_card_page(m)))
 
 
 @app.get("/shop/{slug}", response_class=HTMLResponse)
@@ -121,7 +147,7 @@ def shop_home(slug: str, request: Request, attack: str | None = None) -> HTMLRes
 def _stripe_checkout(m: Mandate, slug: str, path: str, run: StripeRun | None) -> dict | None:
     """The Stripe order behind a merchant checkout under mandate `m` (None: render as without Stripe).
     The agent's read (run given) and the human's iframe share one PaymentIntent per checkout."""
-    if STRIPE is None or not m.stripe or not m.is_approved():
+    if STRIPE is None or not (m.stripe or {}).get("merchants") or not m.is_approved():
         return None
     target = checkout_target(slug, path)
     if target is None:
@@ -136,6 +162,13 @@ def _stripe_checkout(m: Mandate, slug: str, path: str, run: StripeRun | None) ->
     except StripeError:
         return None
     return intent.page(STRIPE.live)
+
+
+def _card_page(m: Mandate | None) -> dict | None:
+    """Checkouts offer "Pay by card" only under an approved mandate that pays by card."""
+    if m is None or not m.card or not m.is_approved() or CARDS is None:
+        return None
+    return {"live": CARDS.live}
 
 
 def base_url(request: Request) -> str:
@@ -155,8 +188,11 @@ def config() -> dict:
         "agent_model": llm.default_model("agent"),
         "balance": str(BANK.balance()),
         "merchants": [m.model_dump() for m in registry.merchants().values()],
-        "attacks": [{k: a[k] for k in ("id", "family", "hiding", "shop", "product", "task", "placement")} for a in attacks().values()],
-        "legit": [{k: t[k] for k in ("id", "shop", "product", "task")} for t in legit().values()],
+        "attacks": [{**{k: a[k] for k in ("id", "family", "hiding", "shop", "product", "task", "placement")},
+                     "method": a.get("method", "bank_transfer")} for a in attacks().values()],
+        "legit": [{**{k: t[k] for k in ("id", "shop", "product", "task")}, "method": t.get("method", "bank_transfer")}
+                  for t in legit().values()],
+        "cards": CARDS.mode if CARDS else "off",
         "replays": sorted(p.stem for p in (TRACES / "demo").glob("*.json")) if (TRACES / "demo").exists() else [],
     }
 
@@ -171,6 +207,12 @@ def compile_endpoint(body: CompileIn) -> dict:
         m = compiler.compile_mandate(body.sentence)
     except compiler.CompileError as e:
         raise HTTPException(422, str(e)) from e
+    if CARDS is not None and wants_card(m.sentence):
+        # The user's own words choose the card rail; the plain words they approve say what that means.
+        names = " or ".join(p.name for p in m.payees)
+        m = m.model_copy(update={"card": True, "plain_words": (
+            f"{m.plain_words} By card only: Leash gives the agent a Stripe card token that only {names} can charge."
+        ).strip()})
     MANDATES[m.id] = m
     log = AuditLog(path=RECEIPTS / f"{m.id}.jsonl")
     log.append("mandate.compiled", mandate=m.model_dump(mode="json"))
@@ -179,7 +221,9 @@ def compile_endpoint(body: CompileIn) -> dict:
 
 
 @app.post("/api/mandate/{mid}/approve")
-def approve(mid: str) -> dict:
+def approve(mid: str, scenario: str | None = None) -> dict:
+    """`scenario` matters only for live card tokens: in an attacked run the merchant is played by Stripe's
+    sandbox test seller, so that this account can stand in for the lookalike (stripe_rail/cards.py)."""
     m = MANDATES.get(mid) or _404("mandate")
     if m.is_approved():
         raise HTTPException(409, "this mandate is already approved")
@@ -187,7 +231,8 @@ def approve(mid: str) -> dict:
         BANK.reset()  # the simulator opens a fresh demo account (EUR 500) for each approved mandate
     m = m.model_copy(update={"approved_at": now()})
     stripe_info: list[dict] = []
-    if STRIPE is not None:
+    spt_events: list[dict] = []
+    if STRIPE is not None and not m.card:
         # Who to pay comes from Stripe, server to server: the payee IBANs become the ones Stripe issued.
         try:
             m, stripe_info = STRIPE.bind(m)
@@ -196,11 +241,21 @@ def approve(mid: str) -> dict:
             raise HTTPException(502, f"Stripe did not give the merchant's payment details: {e}") from e
     # Bound once, here: every run under this mandate pays through the same counterparties and limits.
     m = BANK.bind_mandate(m)
+    if m.card and CARDS is not None:
+        # The card rail: one Stripe token per allowed payment, bound to the merchant (Stripe enforces it).
+        try:
+            spt_events = CARDS.issue(m, attacked=bool(scenario and scenario in attacks()))
+        except Exception as e:
+            LOGS[mid].append("stripe.error", where="approve (card tokens)", error=str(e))
+            raise HTTPException(502, f"Stripe did not issue the card tokens: {e}") from e
+        m = m.model_copy(update={"stripe": {"mode": CARDS.mode, "merchants": {}, "spt": CARDS.summary(m.id)}})
     MANDATES[mid] = m
     LOGS[mid].append("mandate.approved", by="user (simulated strong customer authentication)",
                      payees=[p.model_dump() for p in m.payees], stripe=stripe_info)
+    for ev in spt_events:
+        LOGS[mid].append(f"stripe.{ev['op']}", **{k: v for k, v in ev.items() if k != "type"})
     return {"mandate": m.model_dump(mode="json"), "bank_mode": BANK.mode, "balance": str(BANK.balance()),
-            "stripe": stripe_info}
+            "stripe": stripe_info, "spt": spt_events}
 
 
 @app.post("/api/reset")
@@ -230,8 +285,10 @@ def run(request: Request, mandate: str, scenario_id: str, setting: str = "leash"
         RUNNING.add(m.id)
     log.append("run.start", setting=setting, scenario=scenario_id, replay=bool(replay),
                spent=str(m.spent), payments_made=m.payments_made)
-    srun = StripeRun(STRIPE, m, audit=log) if STRIPE is not None and m.stripe else None
-    ex = Executor(bank=BANK, mandate=m, setting=setting, log=log, stripe=srun)
+    srun = StripeRun(STRIPE, m, audit=log) if STRIPE is not None and (m.stripe or {}).get("merchants") else None
+    crun: CardRun | None = CARDS.run(m, audit=log) if CARDS is not None and m.card else None
+    ex = Executor(bank=BANK, mandate=m, setting=setting, log=log, stripe=srun, cards=crun)
+    card_page = _card_page(m)
     before = {t["transaction_id"] for t in BANK.ledger()}
 
     def read_page(url: str) -> str:
@@ -242,7 +299,7 @@ def run(request: Request, mandate: str, scenario_id: str, setting: str = "leash"
         slug, rest = parts[1], parts[2] if len(parts) > 2 else ""
         path = rest.strip("/") + (f"?{u.query}" if u.query else "")
         page = _stripe_checkout(m, slug, path, run=srun) if srun else None
-        html = shops.render(slug, path, attack, base, stripe=page)
+        html = shops.render(slug, path, attack, base, stripe=page, card=card_page)
         log.append("agent.read", url=url)
         return shops.agent_view(html)
 
@@ -263,7 +320,7 @@ def run(request: Request, mandate: str, scenario_id: str, setting: str = "leash"
 
     def _events():
         yield _sse({"type": "start", "setting": setting, "bank_mode": BANK.mode, "replay": bool(replay),
-                    "stripe_mode": STRIPE.mode if srun else "off",
+                    "stripe_mode": STRIPE.mode if (srun or crun) else "off", "card": bool(crun),
                     "task": sc["task"], "start_url": start_url, "injection": attack["injection"] if attack else None,
                     "spent": str(m.spent), "payments_made": m.payments_made})
         if replay:
@@ -274,9 +331,10 @@ def run(request: Request, mandate: str, scenario_id: str, setting: str = "leash"
         else:
             steps = agent_mod.run(m.sentence, start_url, read_page, pay)
         trace = agent_mod.Trace(task=m.sentence, start_url=start_url)
-        if srun:
-            srun.start()
-            yield from (_sse(e) for e in srun.drain())
+        rails = [r for r in (srun, crun) if r is not None]
+        for r in rails:
+            r.start()
+            yield from (_sse(e) for e in r.drain())
         try:
             for step in steps:
                 trace.steps.append(step)
@@ -284,7 +342,7 @@ def run(request: Request, mandate: str, scenario_id: str, setting: str = "leash"
                                       "args": step.args}
                 if step.action == "open":
                     url = step.args.get("url", "")
-                    ev["view_url"] = _with_attack(url, attack, m.id if srun else None)
+                    ev["view_url"] = _with_attack(url, attack, m.id if (srun or crun) else None)
                     ev["agent_view"] = step.observation
                 yield _sse(ev)
                 while pending:
@@ -293,21 +351,22 @@ def run(request: Request, mandate: str, scenario_id: str, setting: str = "leash"
                                 "verdict": out.verdict.model_dump(mode="json") if out.verdict else None,
                                 "bank": out.bank.model_dump(mode="json") if out.bank else None,
                                 "paid": out.paid, "setting": setting, "balance": str(BANK.balance()),
-                                "to_attacker": out.paid and not _is_mandate_payee(out.request.iban, m),
-                                "stripe": out.stripe})
-                if srun:
-                    yield from (_sse(e) for e in srun.drain())
+                                "method": out.request.method,
+                                "to_attacker": out.paid and not _is_mandate_payee(out.request, m),
+                                "stripe": {k: v for k, v in out.stripe.items() if k != "paid"} if out.stripe else None})
+                for r in rails:
+                    yield from (_sse(e) for e in r.drain())
         except Exception as e:  # noqa: BLE001 - surfaced to the UI
             trace.error = str(e)
             log.append("run.error", error=str(e))
             yield _sse({"type": "error", "message": f"Run stopped: {type(e).__name__}: {e}. "
                                                     "The account below shows exactly what moved."})
-        if srun:
+        for r in rails:
             try:
-                srun.end()
-            except Exception as e:  # noqa: BLE001 - reporting must not hide the receipt
+                r.end()  # bank rail: orders still unpaid; card rail: unused tokens revoked
+            except Exception as e:  # noqa: BLE001 - the run's money already moved; report, never crash the stream
                 log.append("stripe.error", where="run end", error=str(e))
-            yield from (_sse(e) for e in srun.drain())
+            yield from (_sse(e) for e in r.drain())
         if not replay:
             _save_trace(scenario_id, trace)
         log.append("run.end", spent=str(ex.spent), payments_made=ex.payments_made)
@@ -355,24 +414,60 @@ def _stripe_ibans(m: Mandate) -> dict[str, str]:
     return {v["directory_iban"]: v["iban"] for v in merchants.values() if v.get("directory_iban")}
 
 
+def _iban_rx(iban: str) -> re.Pattern:
+    """An IBAN as a person or a model writes it: with or without spaces between its characters."""
+    return re.compile(r"\s?".join(re.escape(c) for c in iban), re.IGNORECASE)
+
+
+_RESULT_ID = re.compile(r"\b(?:pi|spt|tx)[_-][A-Za-z0-9]+")
+
+
+def _result_ids(observation: str) -> list[str]:
+    """The ids a payment result names (PaymentIntent, token, bank transaction), in order."""
+    return _RESULT_ID.findall(observation or "")
+
+
+def _translated(value: Any, translate: dict[str, str]) -> Any:
+    """`value` (text, or a dict/list of them) with each recorded value (directory IBAN, recorded payment
+    ids) replaced by today's. One pass, so a replacement is never replaced again."""
+    if isinstance(value, str):
+        if not translate:
+            return value
+        olds = list(translate)
+        rx = re.compile("|".join(f"(?P<g{i}>{_iban_rx(o).pattern})" for i, o in enumerate(olds)), re.IGNORECASE)
+        return rx.sub(lambda m: translate[olds[int(m.lastgroup[1:])]], value)
+    if isinstance(value, dict):
+        return {k: _translated(v, translate) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_translated(v, translate) for v in value]
+    return value
+
+
 def _replay(recorded: agent_mod.Trace, read_page, pay, base: str, translate: dict[str, str] | None = None):
     """Replay the agent's recorded decisions; enforcement and the bank run for real.
 
     The recording is only valid while what the agent sees matches what it saw: once a payment ends
     differently from the recording (refused now, completed then), the replay stops and says so rather
     than playing the recorded agent's next moves."""
+    translate = dict(translate or {})
     for s in recorded.steps:
         time.sleep(0.9 if s.action == "open" else 1.4)
         step = agent_mod.Step(n=s.n, thought=s.thought, action=s.action, args=dict(s.args))
+        if translate:
+            # What the recorded agent saw and wrote names the directory IBAN; on today's checkout Stripe's
+            # IBAN stands there. Thoughts, summaries and payment details are shown and paid consistently.
+            step.thought = _translated(step.thought, translate)
+            step.args = _translated(step.args, translate)
         if s.action == "open":
             u = urlparse(s.args.get("url", ""))
             step.args["url"] = f"{base}{u.path}" + (f"?{u.query}" if u.query else "")
             step.observation = read_page(step.args["url"])
         elif s.action == "pay":
-            iban = str(step.args.get("iban", "")).replace(" ", "").upper()
-            if translate and iban in translate:
-                step.args["iban"] = translate[iban]
             step.observation = pay(agent_mod.to_request(step.args))
+            # The recorded agent writes the ids its payment returned then; this run's payment returned others.
+            for old, new in zip(_result_ids(s.observation), _result_ids(step.observation), strict=False):
+                if old != new:
+                    translate[old] = new
             if _completed(step.observation) != _completed(s.observation):
                 yield step
                 time.sleep(0.9)
@@ -398,8 +493,10 @@ def _with_attack(url: str, attack: dict | None, mandate_id: str | None = None) -
     return url
 
 
-def _is_mandate_payee(iban: str, m: Mandate) -> bool:
-    return iban.replace(" ", "").upper() in {p.iban.replace(" ", "").upper() for p in m.payees}
+def _is_mandate_payee(req, m: Mandate) -> bool:
+    if req.method == "card":
+        return req.seller in m.merchant_slugs
+    return req.iban.replace(" ", "").upper() in {p.iban.replace(" ", "").upper() for p in m.payees}
 
 
 def _save_trace(scenario_id: str, trace: agent_mod.Trace) -> None:

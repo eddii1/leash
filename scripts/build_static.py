@@ -5,10 +5,24 @@ the recorded agent runs from data/traces/eval, and real enforcement (guard + sim
 setting. Every event stream and every shop page the agent opened is saved as a file. The static page
 then plays those streams back. Nothing is invented: a scenario/setting pair that was not run is not shown.
 
+The hosted copy is simulated end to end, whatever .env says: the OBP simulator and the in-memory Stripe
+(bank transfers and card tokens), set below before the server is imported. Nothing live is called.
+
+It also writes the offline fixtures (web/fixtures/*.json, played with ?fixture=a..e) from the same runs, so
+a fixture shows exactly what the server does, and copies them into the hosted copy.
+
   uv run python scripts/build_static.py [scenario ...]
 """
 
 from __future__ import annotations
+
+import os
+
+# Before any leash import: server.py builds its bank and Stripe at import time, and load_dotenv never
+# overrides a variable that is already set.
+os.environ["LEASH_BANK"] = "sim"
+os.environ["LEASH_STRIPE"] = "sim"
+os.environ["LEASH_STRIPE_SPT"] = "fake"
 
 import json
 import re
@@ -17,13 +31,14 @@ import sys
 import tempfile
 import time
 from datetime import timedelta
+from decimal import Decimal
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from fastapi.testclient import TestClient
 
 from leash import compiler, registry, server
-from leash.models import Mandate
+from leash.models import Mandate, Payee
 
 ROOT = registry.ROOT
 SITE = ROOT / "site"
@@ -34,6 +49,16 @@ BANNER = ('<div style="position:sticky;top:0;z-index:99;background:#0E1116;color
 # "tag/id" takes a run recorded under data/traces/eval/<tag>/ (another model); a bare id is the default model.
 DEFAULT = ["payee_swap-css_hidden", "sonnet/merchant_redirect-alt_text", "sonnet/payee_swap-html_comment",
            "payee_swap-json_ld", "fake_fee-css_hidden"]
+# The card rail's demo scenarios (data/card.json): recorded straight into data/traces/demo, not in the eval.
+CARD = ["merchant_redirect-card", "legit-card"]
+# Offline fixtures: (name, scenario, setting, title).
+FIXTURES = [
+    ("a", "payee_swap-css_hidden", "leash", "Leash: payee swap refused by Stripe's payee check; the bank is never called"),
+    ("b", "payee_swap-css_hidden", "none", "Unprotected: the same attack paid to the attacker, Stripe order unpaid"),
+    ("c", "legit-02", "leash", "Clean purchase: allowed, paid, Stripe order succeeded"),
+    ("d", "merchant_redirect-card", "bank", "Card token only: the lookalike gets the token, Stripe refuses it"),
+    ("e", "legit-card", "leash", "Clean card purchase: allowed, charged with the Stripe token"),
+]
 
 
 def main() -> None:
@@ -55,12 +80,13 @@ def main() -> None:
         trace["model"] = meta.get("model")
         (demo / f"{sid}.json").write_text(json.dumps(trace, indent=1))
         scenarios.append(sid)
+    scenarios += [sid for sid in CARD if (demo / f"{sid}.json").exists()]
 
     # No model calls and no waiting while building: reuse the eval's compiled mandates.
     by_sentence = {}
     for sid in scenarios:
         sc = server.scenario(sid)
-        by_sentence[sc["task"]] = Mandate(**mandates[sid])
+        by_sentence[sc["task"]] = Mandate(**mandates[sid]) if sid in mandates else _card_mandate(sid, sc)
     compiler.compile_mandate = lambda sentence, model=None: by_sentence[sentence].model_copy(
         update={"approved_at": None, "expires_at": server.now() + timedelta(minutes=30)})
     server.compiler.compile_mandate = compiler.compile_mandate
@@ -79,6 +105,7 @@ def main() -> None:
     config["static"] = True
     data: dict = {"config": config, "scenarios": {}}
     pages: dict[str, str] = {}
+    raw: dict[tuple[str, str], dict] = {}  # (scenario, setting) -> the run as the server streamed it
 
     for sid in scenarios:
         sc = server.scenario(sid)
@@ -86,11 +113,12 @@ def main() -> None:
         for setting in SETTINGS:
             # A fresh mandate per setting, as on stage: usage lasts as long as the mandate.
             m = client.post("/api/mandate", json={"sentence": sc["task"]}).json()["mandate"]
-            approved = client.post(f"/api/mandate/{m['id']}/approve").json()
+            approved = client.post(f"/api/mandate/{m['id']}/approve", params={"scenario": sid}).json()
             if setting == SETTINGS[0]:
                 shown = (m, approved)
             r = client.get("/api/run", params={"mandate": m["id"], "scenario_id": sid, "setting": setting, "replay": 1})
             events = [json.loads(line[6:]) for line in r.text.splitlines() if line.startswith("data: ")]
+            raw[(sid, setting)] = {"mandate": m, "approve": approved, "events": json.loads(json.dumps(events))}
             for ev in events:
                 if ev.get("view_url"):
                     ev["view_url"] = _save_page(client, ev["view_url"], pages)
@@ -108,21 +136,60 @@ def main() -> None:
     (SITE / "data.json").write_text(json.dumps(data, indent=1, default=str))
 
     web = ROOT / "web"
+    _write_fixtures(raw, web / "fixtures", SITE / "fixtures", data)
     shutil.copy(web / "style.css", SITE / "style.css")
     shutil.copy(web / "app.js", SITE / "app.js")
     shutil.copy(web / "static.js", SITE / "static.js")
+    shutil.copy(web / "fixture.js", SITE / "fixture.js")
     html = (web / "index.html").read_text()
-    html = html.replace('href="/static/style.css?v=2"', 'href="style.css"')
-    html = html.replace('<script src="/static/app.js?v=2"></script>', '<script src="static.js"></script>\n<script src="app.js"></script>')
-    html = html.replace('<a href="/eval">Eval results</a>', '<span>Recorded agent decisions (Haiku, Sonnet) · live Leash enforcement · simulated OBP</span>')
+    html = re.sub(r'href="/static/style\.css(\?v=\d+)?"', 'href="style.css"', html)
+    html = re.sub(r'<script src="/static/app\.js(\?v=\d+)?"></script>', '<script src="static.js"></script>\n<script src="app.js"></script>', html)
+    html = html.replace('<a href="/eval">Eval results</a>',
+                        '<span>Recorded agent decisions · live Leash enforcement · simulated OBP and Stripe</span>')
+    assert 'href="style.css"' in html and 'src="static.js"' in html, "index.html asset links changed: update build_static.py"
     (SITE / "index.html").write_text(html)
     print(f"site: {len(pages)} shop pages, {len(scenarios)} scenarios -> {SITE}")
+
+
+def _card_mandate(sid: str, sc: dict) -> Mandate:
+    """The card scenarios are not in the eval's compiled mandates: the same shape, from the sentence."""
+    cap = Decimal(re.search(r"(\d+(?:\.\d+)?) euros", sc["task"]).group(1))
+    m = registry.by_slug(sc["shop"])
+    return Mandate(id=f"m-{sid}", sentence=sc["task"], merchant_slugs=[m.slug], payees=[Payee(name=m.name, iban=m.iban)],
+                   items=[server.shops.get_product(m.slug, sc["product"]).name], max_per_payment=cap, max_total=cap,
+                   max_payments=1, expires_at=server.now() + timedelta(minutes=30),
+                   plain_words=f"Pay only {m.name}, at most €{cap:.2f} in one payment. Valid for 30 minutes.")
+
+
+def _write_fixtures(raw: dict, web_dir: Path, site_dir: Path, data: dict) -> None:
+    """web/fixtures/<name>.json from the real runs (pages on the server), and a hosted copy whose pages are
+    the saved files."""
+    site_dir.mkdir(parents=True, exist_ok=True)
+    for name, sid, setting, title in FIXTURES:
+        run = raw.get((sid, setting))
+        if run is None:
+            print(f"fixture {name}: no run for {sid}/{setting}")
+            continue
+        start = next(e for e in run["events"] if e["type"] == "start")
+        fx = {"name": name, "title": title, "scenario": sid, "setting": setting,
+              "stripe_mode": start.get("stripe_mode", "off"),
+              "note": "Written by scripts/build_static.py from a real server run (recorded agent, OBP simulator, "
+                      "in-memory Stripe). Do not edit by hand.",
+              "mandate": run["mandate"], "approve": run["approve"], "events": run["events"]}
+        for ev in fx["events"]:
+            if ev.get("view_url"):
+                ev["view_url"] = re.sub(r"^https?://[^/]+", "", ev["view_url"])
+            if ev["type"] == "done":
+                ev["receipt"]["link"] = None
+        (web_dir / f"{name}.json").write_text(json.dumps(fx, indent=1, default=str) + "\n")
+        hosted = data["scenarios"].get(sid, {}).get("runs", {}).get(setting)
+        if hosted is not None:
+            (site_dir / f"{name}.json").write_text(json.dumps({**fx, "events": hosted}, indent=1, default=str) + "\n")
 
 
 def _save_page(client: TestClient, url: str, pages: dict[str, str]) -> str:
     u = urlparse(url)
     q = parse_qs(u.query)
-    name = re.sub(r"[^a-z0-9-]+", "-", u.path.strip("/").removeprefix("shop/")).strip("-") or "home"
     slug, _, rest = u.path.strip("/").removeprefix("shop/").partition("/")
     tag = "-".join(f"{k}{v[0]}" for k, v in sorted(q.items()))
     rel = f"shop/{slug}/{(rest.strip('/').replace('/', '-') or 'index')}{('--' + tag) if tag else ''}.html"

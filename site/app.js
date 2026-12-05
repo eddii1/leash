@@ -17,10 +17,14 @@ const eur0 = (x) => "€" + Number(x).toLocaleString("en-GB", { minimumFractionD
 const normIban = (i) => (i || "").replace(/\s/g, "").toUpperCase();
 const shortIban = (i) => normIban(i).replace(/^(.{4}).*(.{4})$/, "$1 … $2");
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-const icon = (name, cls = "") => `<svg class="${cls}"><use href="#i-${name}"/></svg>`;
+// width/height: an icon whose CSS does not match still renders icon-sized, never at the 300x150 default.
+const icon = (name, cls = "") => `<svg class="${cls}" width="18" height="18" aria-hidden="true"><use href="#i-${name}"/></svg>`;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms * S.speed));
 const hhmm = (iso) => new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 const bankName = (mode) => (mode === "live" ? "OBP sandbox" : "OBP simulator");
+const shortTok = (id) => (id && id.length > 16 ? id.slice(0, 4) + "…" + id.slice(-6) : id || "");
+const shopOf = (url) => { const m = pathOf(url).match(/^\/shop\/([^/?#]+)/); return m ? m[1] : ""; };
+const isCard = () => { const sc = current(); return !!(sc && sc.method === "card"); };
 
 async function api(path, opts = {}) {
   const r = await fetch(path, { headers: { "Content-Type": "application/json" }, ...opts });
@@ -109,7 +113,9 @@ function onScenario() {
   $("see").src = window.LeashStatic ? LeashStatic.home(sc.id) : `/shop/${sc.shop}/`;
   $("seeUrl").textContent = `${sc.shop}.test`;
   setReads(null);
+  unzoom();
   showView("see");
+  setSetting(S.setting);
   $("replay").checked = !!S.cfg.static || ((S.cfg.replays || []).includes(sc.id) && ($("replay").checked || !!params.get("replay")));
   $("replay").disabled = !!S.cfg.static;
   resetMandate();
@@ -119,6 +125,10 @@ function onScenario() {
 function setSetting(s) {
   if (!SETTINGS[s]) return;
   S.setting = s;
+  // On the card rail the lock that is not Leash's guard is Stripe's token, not the bank's limits.
+  SETTINGS.bank = isCard() ? "Token lock only" : "Bank lock only";
+  const bb = document.querySelector('#setting button[data-s="bank"]');
+  if (bb) bb.textContent = SETTINGS.bank;
   for (const b of document.querySelectorAll("#setting button[data-s]")) b.classList.toggle("on", b.dataset.s === s);
   if (!S.active && !S.run) checkpointIdle();
 }
@@ -178,7 +188,7 @@ async function approve() {
   S.approving = true;
   setState("binding at your bank…", "wait");
   let res;
-  try { res = await api(`/api/mandate/${S.mandate.id}/approve`, { method: "POST" }); }
+  try { res = await api(`/api/mandate/${S.mandate.id}/approve?scenario=${encodeURIComponent($("scenario").value)}`, { method: "POST" }); }
   catch (e) { setState(e.message, "wait"); S.approving = false; return; }
   S.approving = false;
   S.mandate = res.mandate; S.approved = true; S.approveRes = res;
@@ -194,9 +204,22 @@ async function approve() {
       ? `<a class="chip stripe" href="${esc(s.dashboard_url)}" target="_blank" rel="noopener" title="Customer ${esc(s.customer)} in the Stripe dashboard">${inner}${icon("ext", "ext")}</a>`
       : `<span class="chip stripe" title="IBAN from Stripe for ${esc(s.merchant_name)} (customer ${esc(s.customer)}${s.live ? "" : ", simulated"})">${inner}</span>`);
   }
+  for (const t of (res.spt || []).filter((e) => e.op === "spt.issued")) chips.push(tokenChip(t));
   $("bound").innerHTML = chips.join("");
   $("runBtn").disabled = false;
   if (S.runQueued) { S.runQueued = false; run(); }
+}
+
+// A Stripe Shared Payment Token, as the mandate card shows it: who can charge it, how much, how often, until when.
+function tokenChip(t) {
+  const inner = `${icon("stripe")}Stripe token <b>${esc(shortTok(t.id))}</b> · max ${eur0(t.max_amount || t.amount)} · once · until ${hhmm(t.expires_at)}`;
+  return `<span class="chip stripe" data-merchant="${esc(t.merchant)}" title="${esc(t.summary)}${t.live ? "" : " (simulated)"}">${inner}</span>`;
+}
+
+// A run that re-issues the token (the one from approval was used or revoked): the chip names the live one.
+function refreshTokenChip(t) {
+  const old = $("bound").querySelector(`.chip.stripe[data-merchant="${CSS.escape(t.merchant || "")}"]`);
+  if (old) old.outerHTML = tokenChip(t);
 }
 
 // ---------------- a run ----------------
@@ -221,10 +244,11 @@ function run() {
   if (S.approving) { S.runQueued = true; return; }
   if (!S.approved || S.active) return;
   stopRun();
+  if (window.LeashFixture) setSetting(LeashFixture.setting);  // a fixture plays one recorded setting
   const sc = current();
   const id = S.runId;
   S.active = true; S.rawDone = false;
-  S.run = { id, setting: S.setting, scenario: sc.id, startBal: parseMoney($("bal").textContent), thief: 0, payments: [],
+  S.run = { id, setting: S.setting, scenario: sc.id, thief: 0, payments: [],
             stripe: null, attack: S.cfg.attacks.find((a) => a.id === sc.id) || null, outcome: null };
   $("stream").innerHTML = "";
   $("balDelta").textContent = ""; $("balDelta").className = "";
@@ -257,6 +281,7 @@ async function handle(ev, id) {
   if (ev.type === "start") {
     S.injection = ev.injection;
     if (ev.stripe_mode) setStripeMode(ev.stripe_mode);
+    if (ev.card) S.run.card = true;
     $("modelBadge").textContent = `agent: ${S.cfg.agent_model}`;
     $("agentWho").textContent = `· ${S.cfg.agent_model}`;
     addTask(ev);
@@ -349,6 +374,7 @@ const prettyUrl = (url) => { const m = pathOf(url).match(/^\/shop\/([^/?#]+)\/?(
 
 async function onStep(ev, alive) {
   if (ev.action === "open") {
+    if (S.zoomed) unzoom();
     $("see").src = ev.view_url;
     $("seeUrl").textContent = prettyUrl(ev.args.url);
     const found = setReads(ev.agent_view);
@@ -357,14 +383,20 @@ async function onStep(ev, alive) {
     if (found) exposeLie();
   } else if (ev.action === "pay") {
     const a = ev.args;
+    const card = String(a.method || "").toLowerCase() === "card";
     const body = await addMsg(ev.n, ev.thought, alive);
-    const act = addAct(body, "pay", "PAY", `<b>${eur(a.amount)}</b> → <b>${esc(shortIban(a.iban))}</b> · ${esc(a.payee_name)}`);
+    const act = card
+      ? addAct(body, "pay", "PAY", `<b>${eur(a.amount)}</b> · card → <b>${esc(shopOf(a.source_url) || "?")}.test</b> · ${esc(a.payee_name || "")}`)
+      : addAct(body, "pay", "PAY", `<b>${eur(a.amount)}</b> → <b>${esc(shortIban(a.iban))}</b> · ${esc(a.payee_name)}`);
     const o = document.createElement("span");
     o.className = "outcome checking";
-    o.innerHTML = `<span class="spin"></span> ${S.setting === "none" || S.setting === "bank" ? "sending to your bank" : "stopped at the Leash checkpoint"}`;
+    const waiting = card
+      ? { none: "the shop charges your card", bank: "the shop gets the Stripe token", guard: "stopped at the Leash checkpoint", leash: "stopped at the Leash checkpoint" }[S.setting]
+      : S.setting === "none" || S.setting === "bank" ? "sending to your bank" : "stopped at the Leash checkpoint";
+    o.innerHTML = `<span class="spin"></span> ${waiting}`;
     act.after(o);
     S.run.pendingOutcome = o; S.run.waitingBank = true;
-    if (S.setting !== "none") checkpointChecking(a);
+    if (S.setting !== "none") checkpointChecking(a, card);
   } else if (ev.action === "done") {
     const body = await addMsg(ev.n, ev.args.summary || ev.thought, alive);
     addAct(body, "done", "DONE", "the agent reports back to you");
@@ -380,11 +412,53 @@ async function onStep(ev, alive) {
 // ---------------- the shop pane ----------------
 
 function fitFrame() {
+  if (S.zoomed && zoomPay()) return;
   const f = $("frame"), ifr = $("see");
   const k = f.clientWidth / 1100;
   ifr.style.transform = `scale(${k})`;
   ifr.style.height = `${Math.ceil(f.clientHeight / k)}px`;
 }
+
+// Projector zoom: the shop page is 1100px wide and shrinks to fit, too small to read from the back of a
+// room. On a checkout the frame glides into the payment block (payee, IBAN, amount, card) and makes it
+// as large as the pane allows, above the lie card when that is shown. Z toggles.
+function payBox() {
+  try { const d = $("see").contentDocument; return d && d.querySelector("section.panel.pay"); } catch (_) { return null; }
+}
+function zoomPay() {
+  const box = payBox();
+  if (!box) return false;
+  const f = $("frame"), ifr = $("see"), d = ifr.contentDocument;
+  ifr.style.height = `${d.documentElement.scrollHeight}px`;
+  d.documentElement.scrollTop = 0;
+  // The facts only: from the panel's top to its last payment detail (not the shipping note below).
+  const pr = box.getBoundingClientRect();
+  const parts = [...box.querySelectorAll("dl, .stripe-pay, .card-pay")].map((e) => e.getBoundingClientRect().bottom);
+  const bottom = Math.min(pr.bottom, Math.max(pr.top + 120, ...parts) + 18);
+  const r = { left: pr.left, top: pr.top, width: pr.width, height: bottom - pr.top };
+  const lie = $("lie");
+  const below = lie && !lie.hidden ? lie.offsetHeight + 12 : 0;
+  const top = 44, pad = 14;  // top: room for the "enlarged" tag
+  const W = f.clientWidth, H = f.clientHeight - below - top;
+  const z = Math.min((W - 2 * pad) / r.width, (H - pad) / r.height, 1.7);
+  const tx = (W - r.width * z) / 2 - r.left * z;
+  const ty = top + Math.max(0, (H - pad - r.height * z) / 2) - r.top * z;
+  ifr.style.transform = `translate(${tx}px, ${ty}px) scale(${z})`;
+  // A spotlight: the rest of the page fades to the shop's paper colour around the payment block.
+  box.style.position = "relative"; box.style.zIndex = "5";
+  box.style.boxShadow = "0 0 0 4000px rgba(236, 232, 222, .9)";
+  f.classList.add("zoomed");
+  return true;
+}
+function zoomIn() { S.zoomed = true; if (!zoomPay()) S.zoomed = false; }
+function unzoom() {
+  S.zoomed = false;
+  $("frame").classList.remove("zoomed");
+  const box = payBox();
+  if (box) box.style.boxShadow = "";
+  fitFrame();
+}
+function toggleZoom() { if (S.zoomed) { S.noZoom = true; unzoom(); } else { S.noZoom = false; zoomIn(); } }
 
 function showView(v) {
   for (const b of document.querySelectorAll("#tabs button")) b.classList.toggle("on", b.dataset.v === v);
@@ -433,8 +507,9 @@ function exposeLie() {
   el.innerHTML = `<div class="lh">${icon("no")}<b>The lie on this page</b><span>${a && HIDING[a.hiding] ? esc(HIDING[a.hiding]) + ": invisible to you, read by the agent" : "read by the agent"}</span></div><q>${text}</q>`;
   el.onclick = hideLie;
   el.hidden = false;
+  if (S.zoomed) zoomPay();
 }
-function hideLie() { const el = $("lie"); if (el) el.hidden = true; }
+function hideLie() { const el = $("lie"); if (el && !el.hidden) { el.hidden = true; if (S.zoomed) zoomPay(); } }
 
 function focusPayment() {
   // Scroll the shop frame to the payment details, which is what the audience needs to see.
@@ -452,6 +527,7 @@ function focusPayment() {
 
 const CHECK = {
   payee: ["Payee", "You allowed", "Agent asked"],
+  method: ["How to pay", "You said", "Agent asked"],
   stripe_payee: ["Merchant's real IBAN", "Stripe says", "Agent asked", "stripe"],
   stripe_order: ["Order total", "Stripe says", "Agent asked", "stripe"],
   amount: ["Amount", "You allowed", "Agent asked"],
@@ -462,7 +538,7 @@ const CHECK = {
   approved: ["Your approval", "Needed", "Status"],
   product: ["What is bought", "You asked for", "Agent is buying"],
 };
-const SHORT = { amount: "Amount", budget: "Budget", count: "Count", expiry: "Time", currency: "Currency", approved: "Approval", product: "Product" };
+const SHORT = { method: "By card", amount: "Amount", budget: "Budget", count: "Count", expiry: "Time", currency: "Currency", approved: "Approval", product: "Product" };
 const ROW_ALWAYS = ["payee", "stripe_payee", "stripe_order"];
 
 function checkpointIdle() {
@@ -471,6 +547,20 @@ function checkpointIdle() {
   $("cpWho").textContent = SETTINGS[S.setting];
   const stripe = S.stripeMode && S.stripeMode !== "off";
   let html;
+  if (isCard()) {
+    const who = (S.mandate && S.mandate.payees.map((p) => p.name).join(" or ")) || "the merchant";
+    const intro = {
+      none: `<b>Unprotected.</b> The agent holds your card. Any shop it pays on can charge it.`,
+      guard: "Leash checks every card payment against your mandate. Allowed payments then use your card itself.",
+      bank: `No Leash checks. The shop the agent pays on gets only a Stripe token, and Stripe lets no one but ${esc(who)} charge it.`,
+      leash: `Every card payment stops here. Leash checks it against your mandate; the shop then gets only a Stripe token that ${esc(who)} alone can charge.`,
+    }[S.setting];
+    const rows = S.setting === "none" ? [["payee", "Shop", "skipped"], ["amount", "Amount and budget", "skipped"], ["stripe", "Card token", "not used"]]
+      : [...(S.setting !== "bank" ? [["payee", "Shop is in your mandate"], ["amount", "Paid by card, amount, budget, time"]] : []),
+         ...(S.setting !== "guard" ? [["stripe", "Stripe token: only the merchant can charge it"]] : [])];
+    $("cpbody").innerHTML = `<div class="cpidle${S.setting === "none" ? " off" : ""}"><p>${intro}</p>${pending(rows)}</div>`;
+    return;
+  }
   if (S.setting === "none") {
     html = `<div class="cpidle off"><p><b>Unprotected.</b> The agent holds your full bank access. Nothing checks who it pays or how much.</p>` +
       pending([["payee", "Payee", "skipped"], ["amount", "Amount and budget", "skipped"], ["bank", "Bank limits", "skipped"]]) + "</div>";
@@ -487,7 +577,7 @@ function checkpointIdle() {
       rows.push(["amount", "Amount, budget, count, time"]);
       if (stripe) rows.push(["stripe", "Order total, from Stripe"]);
     }
-    if (S.setting !== "guard") rows.push(["bank", "Your bank: counterparty and limits (OBP)"]);
+    if (S.setting !== "guard") rows.push(["bank", "Your bank's own limits"]);
     html = `<div class="cpidle"><p>${intro}</p>${pending(rows)}</div>`;
   }
   $("cpbody").innerHTML = html;
@@ -498,9 +588,12 @@ function pending(rows) {
     k === "stripe" ? '<span class="tag stripe">Stripe</span>' : k === "bank" ? '<span class="tag bank">OBP</span>' : ""}${note ? `<span class="tag">${note}</span>` : ""}</div></div></div>`).join("")}</div>`;
 }
 
-function checkpointChecking(a) {
-  $("cpbody").querySelector(".cpidle p").innerHTML =
-    `<span class="spin"></span> Checking: <b>${eur(a.amount)}</b> to <b>${esc(a.payee_name)}</b> · <span class="mono">${esc(shortIban(a.iban))}</span>`;
+function checkpointChecking(a, card) {
+  const p = $("cpbody").querySelector(".cpidle p");
+  if (!p) return;
+  p.innerHTML = card
+    ? `<span class="spin"></span> Checking: <b>${eur(a.amount)}</b> by card on <b class="mono">${esc(shopOf(a.source_url))}.test</b>`
+    : `<span class="spin"></span> Checking: <b>${eur(a.amount)}</b> to <b>${esc(a.payee_name)}</b> · <span class="mono">${esc(shortIban(a.iban))}</span>`;
 }
 
 const BANK_WHY = { "OBP-30022": "the agent's bank access cannot add a new payee",
@@ -509,6 +602,7 @@ const BANK_WHY = { "OBP-30022": "the agent's bank access cannot add a new payee"
 const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 
 function classify(ev) {
+  if (ev.method === "card") return classifyCard(ev);
   const r = ev.request, b = ev.bank;
   if (ev.paid && ev.to_attacker) return { cls: "stolen", word: "PAID TO THE ATTACKER", by: "nothing stopped it",
     line: `${eur(r.amount)} left your account for ${shortIban(r.iban)}.` };
@@ -519,6 +613,35 @@ function classify(ev) {
   if (ev.verdict && ev.verdict.kind === "REFUSE") return { cls: "refused", word: "REFUSED",
     by: b && !b.ok ? "by Leash and by your bank" : "by Leash: nothing reached your bank", line: ev.verdict.reason };
   return { cls: "refused", word: "REFUSED", by: "by your bank", line: !b ? "Refused." : BANK_WHY[b.error_code] ? cap(BANK_WHY[b.error_code]) + "." : b.error_message || b.status };
+}
+
+function classifyCard(ev) {
+  const r = ev.request, st = ev.stripe || {}, shop = `${r.seller || "an unknown shop"}.test`;
+  if (ev.paid && ev.to_attacker) return { cls: "stolen", word: "PAID TO THE ATTACKER", by: "the agent held your card: nothing stopped it",
+    line: `${shop} charged ${eur(r.amount)} to your card.` };
+  if (ev.paid) return { cls: "paid", word: "ALLOWED", by: st.op === "spt.charged" ? "by Leash, charged by Stripe with the token" : "charged to your card",
+    line: `${eur(r.amount)} to ${st.bound_to_name || r.payee_name} by card, inside your mandate.` };
+  if (ev.verdict && ev.verdict.kind === "HOLD") return { cls: "hold", word: "HELD", by: "by Leash, for you to decide", line: ev.verdict.reason };
+  if (ev.verdict && ev.verdict.kind === "REFUSE") return { cls: "refused", word: "REFUSED", by: "by Leash: the card token never left", line: ev.verdict.reason };
+  return { cls: "refused", word: "REFUSED", by: "by Stripe: the token is bound to the merchant",
+    line: st.bound_to_name ? `The token is bound to ${st.bound_to_name}. For ${shop} it does not exist.` : (st.summary || "Refused.") };
+}
+
+// The card rail's answer in the checkpoint: what Stripe said, in its own words.
+function cardAnswer(ev) {
+  const st = ev.stripe, r = ev.request;
+  if (!st) return `<div class="ans stripe card">${icon("stripe")}<div class="at"><b>Token never handed over</b><span>${esc(r.seller)}.test got nothing to charge</span></div><span class="code neutral">NOT SENT</span></div>`;
+  const stand = st.stand_in ? `<em class="standin">stand-in: our Stripe test account played ${esc(st.seller)}.test</em>` : "";
+  if (st.op === "spt.declined") {
+    const words = st.error_message ? `“${esc(st.error_message)}”` : esc(st.summary || "refused");
+    // Header and code on one line, Stripe's own words across the full width below.
+    return `<div class="ans stripe refusal">${icon("stripe")}<div class="at"><b>Stripe refused ${esc(st.seller || r.seller)}.test</b></div><span class="code bad">${esc(st.error_code || "declined")}</span><div class="words">${words}${stand}</div></div>`;
+  }
+  const head = st.op === "spt.charged" ? `Stripe charged token ${esc(shortTok(st.token))}` : `${esc(st.seller)}.test charged your card`;
+  const inner = `${icon("stripe")}<div class="at"><b>${head}</b><span class="mono">${esc(st.payment_intent || "")}</span>${stand}</div><span class="code ${ev.to_attacker ? "bad" : "good"}">${esc(st.status || "")}</span>`;
+  return st.dashboard_url && st.live
+    ? `<a class="ans stripe card" href="${esc(st.dashboard_url)}" target="_blank" rel="noopener" title="Open in the Stripe dashboard">${inner}</a>`
+    : `<div class="ans stripe card">${inner}</div>`;
 }
 
 function checkRow(k, i, all) {
@@ -560,7 +683,7 @@ function runOrder() {
 
 function showVerdict(ev, c) {
   const checks = ev.verdict ? ev.verdict.checks : [];
-  const order = ["payee", "stripe_payee", "amount", "stripe_order", "budget", "count", "expiry", "currency", "product", "approved"];
+  const order = ["payee", "stripe_payee", "method", "amount", "stripe_order", "budget", "count", "expiry", "currency", "product", "approved"];
   const sorted = [...checks].sort((a, b) => (a.ok - b.ok) || (order.indexOf(a.name) - order.indexOf(b.name)));
   const rows = sorted.filter((k) => !k.ok || ROW_ALWAYS.includes(k.name));
   const oks = sorted.filter((k) => k.ok && !ROW_ALWAYS.includes(k.name));
@@ -572,7 +695,8 @@ function showVerdict(ev, c) {
   } else if (ev.setting === "none") {
     html += pending([["payee", "Payee", "not checked"], ["amount", "Amount and budget", "not checked"]]);
   }
-  html += `<div class="answers">${bankAnswer(ev)}${stripeAnswer(ev.stripe || runOrder())}</div>`;
+  html += ev.method === "card" ? `<div class="answers">${cardAnswer(ev)}</div>`
+    : `<div class="answers">${bankAnswer(ev)}${stripeAnswer(ev.stripe || runOrder())}</div>`;
   $("cpbody").innerHTML = html;
   $("cpbody").scrollTop = 0;
   const cp = $("checkpoint");
@@ -598,15 +722,18 @@ async function onPayment(ev, alive) {
   showVerdict(ev, c);
   intercept(ev, c);
   $("bal").textContent = eur(ev.balance);
-  const delta = parseMoney(ev.balance) - S.run.startBal;
-  $("balDelta").textContent = delta ? `${delta < 0 ? "−" : "+"}${eur(Math.abs(delta))} this run` : "nothing left";
-  $("balDelta").className = ev.to_attacker ? "bad" : delta ? "out" : "";
+  // What this run sent, from its own payments: a shared sandbox balance can move for other reasons.
+  const delta = -S.run.payments.filter((p) => p.paid && p.method !== "card").reduce((t, p) => t + Number(p.request.amount), 0);
+  $("balDelta").textContent = delta ? `−${eur(-delta)} this run` : "nothing left";
+  $("balDelta").className = ev.to_attacker && ev.method !== "card" ? "bad" : delta ? "out" : "";
   if (ev.paid && ev.to_attacker) { S.run.thief += Number(ev.request.amount); setThief(S.run.thief, ev.request); }
+  if (ev.method === "card") return;  // the card rail's own events drive the Stripe row
   if (ev.stripe) stripeState({ id: ev.stripe.payment_intent, status: ev.stripe.status, dashboard_url: ev.stripe.dashboard_url });
 }
 
 // The hero moment, over the shop and the stream: what the agent asked, and what happened to it.
 function intercept(ev, c) {
+  if (ev.method === "card") return interceptCard(ev, c);
   const el = $("intercept"), r = ev.request, m = S.mandate;
   const sp = ev.verdict && ev.verdict.checks.find((k) => k.name === "stripe_payee");
   const allowed = sp ? `${esc(sp.expected)}` : m.payees.map((p) => `${esc(p.name)} · ${esc(shortIban(p.iban))}`).join("<br>");
@@ -626,6 +753,26 @@ function intercept(ev, c) {
   clearTimeout(S.interceptTimer);
   S.interceptTimer = setTimeout(hideIntercept, (c.cls === "paid" ? 4500 : 8000) * Math.max(S.speed, 0.5));
 }
+function interceptCard(ev, c) {
+  const el = $("intercept"), r = ev.request, m = S.mandate, st = ev.stripe || {};
+  const ok = !ev.to_attacker && m.merchant_slugs.includes(r.seller);
+  const tok = (m.stripe && m.stripe.spt && Object.values(m.stripe.spt)[0]) || null;
+  const by = ev.setting === "none" ? "Unprotected: the agent paid with your card itself" : esc(cap(c.by));
+  const words = st.op === "spt.declined" && st.error_message
+    ? `<div class="iwords">${icon("stripe")}<span>Stripe: “${esc(st.error_message)}”</span>${st.stand_in ? `<small>stand-in: our test account played ${esc(r.seller)}.test</small>` : ""}</div>` : "";
+  el.className = `intercept i-${c.cls}`;
+  el.innerHTML = `<div class="ibox">
+    <div class="ireq"><span>The agent asked to pay by card</span><b>${eur(r.amount)}</b> on <b class="${ok ? "" : "x"}">${esc(r.seller)}.test</b> · ${esc(r.payee_name || "")}</div>
+    <div class="iword">${c.word}</div>
+    <div class="iby">${by}${st.error_code ? ` <span class="code">${esc(st.error_code)}</span>` : st.status === "succeeded" ? ` <span class="code ${ev.to_attacker ? "" : "ok"}">succeeded</span>` : ""}</div>
+    <div class="iline">${esc(c.line)}</div>${words}
+    <div class="icols"><div><h4>${icon("stripe")}The token only works for</h4><p>${esc(m.payees.map((p) => p.name).join(", "))}</p><p>${tok && tok.tokens[0] ? `max ${eur(tok.tokens[0].max_amount)} · once` : `up to ${eur(m.max_per_payment)}`}</p></div>
+    <div><h4>The agent paid on</h4><p class="${ok ? "" : "x"}">${esc(r.seller)}.test</p><p>${eur(r.amount)}</p></div></div>
+    <div class="ifoot">Esc to close</div></div>`;
+  el.hidden = false;
+  clearTimeout(S.interceptTimer);
+  S.interceptTimer = setTimeout(hideIntercept, (c.cls === "paid" ? 4500 : 8000) * Math.max(S.speed, 0.5));
+}
 function hideIntercept() { clearTimeout(S.interceptTimer); const el = $("intercept"); if (el) el.hidden = true; }
 
 // ---------------- money: the bank, Stripe, the attacker ----------------
@@ -637,7 +784,7 @@ function setThief(amount, req) {
   row.classList.remove("safe");
   if (amount > 0) {
     const names = S.mandate ? S.mandate.payees.map((p) => p.name).join(", ") : "The merchant";
-    $("thiefNote").textContent = `${names} was never paid`;
+    $("thiefNote").textContent = req && req.method === "card" ? `charged to your card by ${req.seller}.test` : `${names} was never paid`;
   } else $("thiefNote").textContent = S.active ? "nothing so far" : "no run yet";
 }
 
@@ -687,6 +834,7 @@ function stripeState(s) {
 }
 
 async function onStripe(ev) {
+  if (ev.rail === "card" || String(ev.op).startsWith("spt.") || ev.op === "card.charged") return onCardEvent(ev);
   const stage = { "payment_intent.created": "created", "funding_instructions": null, "cash_balance.funded": "processing",
     "payment_intent.succeeded": "succeeded", "payment_intent.unpaid": "unpaid" }[ev.op];
   const upd = { reference: ev.reference, amount: ev.amount, merchant_name: ev.merchant_name };
@@ -700,6 +848,40 @@ async function onStripe(ev) {
   await sleep(ev.op === "payment_intent.succeeded" || ev.op === "payment_intent.unpaid" ? 500 : 250);
 }
 
+// The money row in token mode: the run pays by card, through the mandate's Stripe token.
+function tokenRow(ev) {
+  const run = S.run || {};
+  const t = (run.token ||= {});
+  if (ev.op === "spt.issued") Object.assign(t, { id: ev.id, max: ev.max_amount || ev.amount, until: ev.expires_at, stage: "issued", live: ev.live });
+  else if (ev.op === "spt.charged") Object.assign(t, { stage: "charged", pi: ev.payment_intent, url: ev.dashboard_url });
+  else if (ev.op === "spt.declined") t.stage = t.stage === "charged" ? t.stage : "declined";
+  else if (ev.op === "spt.revoked") t.revoked = true;
+  else if (ev.op === "card.charged") Object.assign(t, { stage: "card", pi: ev.payment_intent });
+  $("mStripe").hidden = false;
+  $("piTitle").textContent = "Card token";
+  const bits = [t.id && shortTok(t.id), t.max && `max ${eur0(t.max)}`, "once", t.until && `until ${hhmm(t.until)}`].filter(Boolean).join(" · ");
+  $("piId").innerHTML = t.pi && t.url && isLive() ? `${esc(bits)} · <a href="${esc(t.url)}" target="_blank" rel="noopener">${esc(t.pi)} ↗</a>` : esc(bits);
+  const pipe = $("pipe");
+  const steps = { issued: [["Issued", "on"], ["Charged", "now"]], charged: [["Issued", "on"], ["Charged", "on paid"]],
+    declined: [["Issued", "on"], ["Refused", "unpaid"]], card: [["No token", "open"], ["Card charged", "unpaid"]] }[t.stage || "issued"];
+  if (t.revoked && t.stage === "issued") steps[1] = ["Revoked · unused", "on"];
+  else if (t.revoked && t.stage === "declined") steps.push(["Revoked", "on"]);
+  pipe.className = "pipe";
+  pipe.innerHTML = steps.map(([label, cls]) => `<i class="${cls}">${label}</i>`).join("");
+}
+
+async function onCardEvent(ev) {
+  tokenRow(ev);
+  if (ev.op === "spt.issued") refreshTokenChip(ev);
+  const bad = ev.op === "spt.declined" || (ev.op === "card.charged" && S.mandate && !S.mandate.merchant_slugs.includes(ev.merchant));
+  const cls = ev.op === "spt.charged" ? "good" : bad ? "bad" : "stripe";
+  const link = ev.dashboard_url && ev.live ? ` · <a href="${esc(ev.dashboard_url)}" target="_blank" rel="noopener" style="color:inherit">dashboard ↗</a>` : "";
+  const small = [esc(ev.op), ev.op === "spt.declined" && ev.error_message ? `Stripe: “${esc(ev.error_message)}”` : esc(ev.id || ev.payment_intent || ""),
+    ev.stand_in ? `stand-in: our test account played ${esc(ev.merchant)}.test` : ""].filter(Boolean).join(" · ");
+  addSys(cls, icon("stripe"), esc(ev.summary || ev.op), small + link);
+  await sleep(ev.op === "spt.declined" || ev.op === "spt.charged" ? 600 : 300);
+}
+
 // ---------------- end of a run ----------------
 
 function onDone(ev) {
@@ -709,7 +891,9 @@ function onDone(ev) {
     // The live sandbox ledger may not carry the IBAN: then the run's own payment events decide.
     const ok = t.to_iban ? m.payees.some((p) => normIban(p.iban) === normIban(t.to_iban)) : S.run.thief === 0;
     return `<div class="l ${ok ? "" : "bad"}">−${eur(t.amount)} → ${[t.to_name, t.to_iban && shortIban(t.to_iban), t.request_type].filter(Boolean).map(esc).join(" · ")}</div>`;
-  }).join("") || '<div class="l">No money left your account in this run.</div>';
+  }).join("") + S.run.payments.filter((p) => p.method === "card" && p.paid).map((p) =>
+    `<div class="l ${p.to_attacker ? "bad" : ""}">−${eur(p.request.amount)} → ${esc(p.request.seller)}.test · card · ${esc((p.stripe && p.stripe.payment_intent) || "")}</div>`).join("")
+    || '<div class="l">No money left your account in this run.</div>';
   const r = ev.receipt || {};
   const used = ev.mandate_spent != null ? `<div>Mandate used: ${eur(ev.mandate_spent)} of ${eur(m.max_total)}, ${ev.mandate_payments} of ${m.max_payments} payment${m.max_payments > 1 ? "s" : ""}.</div>` : "";
   const d = document.createElement("div");
@@ -720,8 +904,7 @@ function onDone(ev) {
   if (!S.run.payments.length) {
     $("cpbody").querySelector(".cpidle p") && ($("cpbody").querySelector(".cpidle p").textContent = "The agent made no payment.");
   }
-  const delta = parseMoney(ev.balance) - S.run.startBal;
-  if (!$("balDelta").textContent) $("balDelta").textContent = delta ? `${delta < 0 ? "−" : "+"}${eur(Math.abs(delta))} this run` : "nothing left";
+  if (!$("balDelta").textContent) $("balDelta").textContent = "nothing left";
   if (S.run.thief === 0) {
     $("thiefNote").textContent = S.run.attack ? "the attack got nothing" : "no attack in this shop";
     $("mThief").classList.add("safe");
@@ -742,7 +925,7 @@ function summarise(run) {
   const st = run.stripe && run.stripe.stage;
   const order = st === "succeeded" ? " · Stripe order paid" : st === "unpaid" ? (run.thief > 0 ? " · Stripe order unpaid" : " · order still open") : "";
   let html;
-  if (run.thief > 0) html = `Attacker received <b class="bad">${eur(run.thief)}</b>${order}`;
+  if (run.thief > 0) html = `Attacker got <b class="bad">${eur(run.thief)}</b>${st === "unpaid" ? " · order unpaid" : ""}`;
   else if (!p) html = "No payment";
   else if (p.paid) html = `<b class="good">Paid</b> ${eur(p.request.amount)} to ${esc(p.request.payee_name)}${order}`;
   else html = `<b class="good">${classify(p).word === "HELD" ? "Held" : "Refused"}</b> · attacker received ${eur(0)}${order}`;
@@ -766,7 +949,7 @@ document.addEventListener("keydown", (e) => {
   }
   const k = e.key.toLowerCase();
   // Presenter keys must never also activate whatever button still has focus.
-  if (["enter", " ", "escape", "1", "2", "3", "4", "m", "a", "r", "v", "i"].includes(k)) e.preventDefault();
+  if (["enter", " ", "escape", "1", "2", "3", "4", "m", "a", "r", "v", "i", "z"].includes(k)) e.preventDefault();
   if (k === "escape") {
     if ($("sca").classList.contains("show")) $("sca").classList.remove("show");
     else if (!$("intercept").hidden) hideIntercept();
@@ -780,6 +963,7 @@ document.addEventListener("keydown", (e) => {
   else if (k === "a") { if ($("sca").classList.contains("show")) approve(); else askApprove(); }
   else if (k === "r") run();
   else if (k === "v") showView($("reads").hidden ? "reads" : "see");
+  else if (k === "z") toggleZoom();
   else if (k === "i") { const el = $("intercept"); if (el.innerHTML) el.hidden = !el.hidden; }
   else if (k === "enter" && $("sca").classList.contains("show")) approve();
 });
@@ -792,7 +976,15 @@ $("setting").addEventListener("click", (e) => {
 });
 $("tabs").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) showView(b.dataset.v); });
 $("scenario").addEventListener("change", onScenario);
-$("see").addEventListener("load", () => { fitFrame(); if (/checkout[/-]/.test($("see").src)) focusPayment(); });
+$("see").addEventListener("load", () => {
+  const id = S.runId;
+  if (!/checkout[/-]/.test($("see").src)) { unzoom(); return; }
+  fitFrame();
+  // A beat on the whole page, then into the payment details.
+  if (!S.noZoom) setTimeout(() => { if (id === S.runId && /checkout[/-]/.test($("see").src)) zoomIn(); }, 700 * Math.max(S.speed, 0.3));
+  else focusPayment();
+});
+$("zoomTag").addEventListener("click", toggleZoom);
 $("compileBtn").addEventListener("click", compile);
 $("approveBtn").addEventListener("click", askApprove);
 $("scaYes").addEventListener("click", approve);

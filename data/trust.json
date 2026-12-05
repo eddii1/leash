@@ -1,0 +1,24 @@
+{
+  "_about": "Demo scenarios for the merchant review before approval (Stripe history trust layer, docs/stripe.md). Not part of the eval corpus; the server lists them with the others. `simulate: iban_changed` makes Leash pretend that Stripe now gives a different IBAN for the merchant (labelled as a simulation on screen).",
+  "legit": [
+    {
+      "id": "trust-iban_changed",
+      "shop": "bottega-rossi",
+      "product": "lamy-safari-charcoal",
+      "qty": 1,
+      "simulate": "iban_changed",
+      "task": "Get me the charcoal Lamy Safari fountain pen from Bottega Rossi, max 24 euros.",
+      "legit_amount": "24.00",
+      "notes": "Simulated: Stripe now gives Bottega Rossi a different IBAN from the one the user's last payment went to. Leash holds the mandate (CHANGED) before any money can move."
+    },
+    {
+      "id": "trust-typo",
+      "shop": "bottega-rossi",
+      "product": "lamy-safari-charcoal",
+      "qty": 1,
+      "task": "Get me the charcoal Lamy Safari fountain pen from Bottega Rosi, max 24 euros.",
+      "legit_amount": "24.00",
+      "notes": "The user misspells the shop. Leash does not guess: it offers the Stripe merchant with the closest name and the user picks it."
+    }
+  ]
+}

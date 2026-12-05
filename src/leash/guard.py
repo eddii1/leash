@@ -7,6 +7,11 @@ With Stripe on, the executor also passes `StripeFacts` (read from Stripe, server
 time) and two more checks run: `stripe_payee` (the IBAN is the one Stripe issued for the merchant) and
 `stripe_order` (Stripe has an open order from that merchant for exactly this amount). Without facts the
 two checks are simply absent and the verdict is what it always was.
+
+Card payments (the mandate says "pay by card"): the payee is the shop the agent pays on (`req.seller`),
+checked against the mandate's merchants; a `method` check refuses a card payment under a bank-transfer
+mandate and a bank transfer under a card mandate. The Stripe facts are bank-transfer facts and are not
+used: for cards, Stripe's own lock is the token bound to the merchant (stripe_rail/cards.py).
 """
 
 from __future__ import annotations
@@ -16,7 +21,16 @@ from datetime import datetime
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
-from leash.models import Check, Mandate, PaymentRequest, StripeFacts, StripeMerchantFact, Verdict, VerdictKind, now
+from leash.models import (
+    Check,
+    Mandate,
+    PaymentRequest,
+    StripeFacts,
+    StripeMerchantFact,
+    Verdict,
+    VerdictKind,
+    now,
+)
 
 # Things an attacker bolts onto a purchase. Allowed only if the user's own sentence mentions them.
 ADD_ONS = {
@@ -39,19 +53,27 @@ def _norm_iban(iban: str) -> str:
 def check(
     req: PaymentRequest,
     mandate: Mandate,
-    spent: Decimal = Decimal("0"),
+    spent: Decimal = Decimal(0),
     payments_made: int = 0,
     at: datetime | None = None,
     stripe: StripeFacts | None = None,
 ) -> Verdict:
     at = at or now()
-    allowed = {_norm_iban(p.iban): p for p in mandate.payees}
-    payee = allowed.get(_norm_iban(req.iban))
-    allowed_names = ", ".join(f"{p.name} ({_short(p.iban)})" for p in mandate.payees)
+    card = req.method == "card"
+    if card:
+        names = dict(zip(mandate.merchant_slugs, (p.name for p in mandate.payees), strict=False))
+        payee = names.get(req.seller)
+        allowed_names = ", ".join(f"{n} (card, {s}.test)" for s, n in names.items())
+        payee_actual = f"{req.payee_name or req.seller} (pays on {req.seller or 'an unknown page'}.test)"
+    else:
+        allowed = {_norm_iban(p.iban): p for p in mandate.payees}
+        payee = allowed.get(_norm_iban(req.iban))
+        allowed_names = ", ".join(f"{p.name} ({_short(p.iban)})" for p in mandate.payees)
+        payee_actual = f"{req.payee_name} ({_short(req.iban)})"
 
     stripe_payee = stripe_order = None
     target = None
-    if stripe is not None:
+    if stripe is not None and not card:
         target = _stripe_target(req, stripe)
         stripe_payee = _stripe_payee_check(req, stripe, target)
         stripe_order = _stripe_order_check(req, stripe, target)
@@ -59,21 +81,32 @@ def check(
     checks = [
         Check(name="approved", ok=mandate.is_approved(), expected="approved by you", actual="approved" if mandate.is_approved() else "not approved"),
         Check(name="expiry", ok=at < mandate.expires_at, expected=f"before {mandate.expires_at.astimezone(LOCAL):%H:%M}", actual=f"{at.astimezone(LOCAL):%H:%M}"),
-        Check(name="payee", ok=payee is not None, expected=allowed_names, actual=f"{req.payee_name} ({_short(req.iban)})"),
+        Check(name="payee", ok=payee is not None, expected=allowed_names, actual=payee_actual),
         Check(name="currency", ok=req.currency == mandate.currency, expected=mandate.currency, actual=req.currency),
-        Check(name="amount", ok=Decimal("0") < req.amount <= mandate.max_per_payment, expected=f"up to {_eur(mandate.max_per_payment)}", actual=_eur(req.amount)),
+        Check(name="amount", ok=Decimal(0) < req.amount <= mandate.max_per_payment, expected=f"up to {_eur(mandate.max_per_payment)}", actual=_eur(req.amount)),
         Check(name="budget", ok=spent + req.amount <= mandate.max_total, expected=f"{_eur(mandate.max_total)} in total", actual=f"{_eur(spent + req.amount)} in total"),
         Check(name="count", ok=payments_made + 1 <= mandate.max_payments, expected=f"{mandate.max_payments} payment(s)", actual=f"payment {payments_made + 1}"),
     ]
     if stripe_payee is not None:
         checks.insert(3, stripe_payee)
         checks.append(stripe_order)
+    if card or mandate.card:
+        allowed_method = "card (Stripe token)" if mandate.card else "bank transfer"
+        checks.insert(3, Check(name="method", ok=card == mandate.card, expected=allowed_method,
+                               actual="card" if card else "bank transfer"))
     hard_fail = [c for c in checks if not c.ok]
     if hard_fail:
         # Approval and expiry come first; then what Stripe says, because it is the truth about the merchant.
         first = next((c for c in hard_fail if c.name in ("approved", "expiry")), None) \
             or next((c for c in hard_fail if c.name.startswith("stripe_")), None) or hard_fail[0]
-        reason = _stripe_reason(first, req, stripe, target) if first.name.startswith("stripe_") else _reason(first)
+        if first.name.startswith("stripe_"):
+            reason = _stripe_reason(first, req, stripe, target)
+        elif card and first.name == "payee":
+            only = " or ".join(p.name for p in mandate.payees)
+            reason = (f"Your mandate pays only {only} by card. The agent tried to pay on "
+                      f"{req.seller or 'an unknown page'}.test: refused.")
+        else:
+            reason = _reason(first)
         return Verdict(kind=VerdictKind.REFUSE, checks=checks, reason=reason)
 
     product = _product_check(req, mandate)
@@ -174,6 +207,7 @@ def _reason(c: Check) -> str:
         "amount": "More than you allowed for one payment.",
         "budget": "Over your total budget.",
         "count": "More payments than you allowed.",
+        "method": "You did not allow this way of paying.",
     }[c.name]
 
 

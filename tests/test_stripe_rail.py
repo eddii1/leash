@@ -258,7 +258,8 @@ def test_attacker_payment_leaves_the_merchant_unpaid(rail, bound):
     page = run.checkout("bottega-rossi", "lamy-safari-charcoal", 1, Decimal("24.00"))
     run.drain()
     out = ex.pay(_pay(ATTACKER, name="Bottega Rossi di Marco Rossi e C. Sas"))
-    assert out.paid and out.stripe is None
+    # Nothing settled at Stripe: the payment names the order it was for, still open.
+    assert out.paid and out.stripe["status"] == "requires_action" and out.stripe["payment_intent"].startswith("pi_")
     assert run.drain() == []
     run.end()
     (ev,) = run.drain()

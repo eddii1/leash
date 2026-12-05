@@ -32,7 +32,14 @@ from decimal import Decimal
 from typing import Any, Literal
 
 from leash import registry
-from leash.models import BankResult, Mandate, PaymentRequest, StripeFacts, StripeMerchantFact, StripeOrderFact
+from leash.models import (
+    BankResult,
+    Mandate,
+    PaymentRequest,
+    StripeFacts,
+    StripeMerchantFact,
+    StripeOrderFact,
+)
 from leash.stripe_rail.api import StripeClient, StripeError, dashboard_url
 
 log = logging.getLogger("leash.stripe")
@@ -76,7 +83,7 @@ def make_rail(env: Mapping[str, str] | None = None) -> StripeRail | None:
 
 
 def cents(amount: Decimal) -> int:
-    return int((amount * 100).quantize(Decimal("1")))
+    return int((amount * 100).quantize(Decimal(1)))
 
 
 def euros(value: int | None) -> Decimal:
@@ -410,6 +417,24 @@ class StripeRun:
                 summary=f"{intent.merchant_name} is still owed {_eur(intent.amount_remaining)} on {intent.id}."))
         return {"payment_intent": intent.id, "status": intent.status, "dashboard_url": self.rail.url(intent.id)}
 
+    def order_for(self, req: PaymentRequest) -> dict[str, Any] | None:
+        """The Stripe order a payment that did not settle at Stripe was meant for (refused, held, or paid to
+        an IBAN Stripe did not issue): the merchant whose Stripe IBAN it is, else the one named in the
+        payment, else the mandate's only merchant. None when this run opened no order for it."""
+        slug = self._merchant_for_iban(req)
+        if slug is None:
+            name = req.payee_name.lower()
+            named = [s for s, m in self.merchants.items() if m["merchant_name"].lower() in name]
+            slug = named[0] if named else (next(iter(self.merchants)) if len(self.merchants) == 1 else None)
+        if slug is None:
+            return None
+        mine = [i for i in self.rail.intents_for(self.mandate.id) if i.merchant == slug and i.id in self.touched]
+        if not mine:
+            return None
+        exact = [i for i in mine if i.amount_remaining == req.amount and i.is_open()]
+        intent = (exact or mine)[-1]
+        return {"payment_intent": intent.id, "status": intent.status, "dashboard_url": self.rail.url(intent.id)}
+
     def _intent_for(self, slug: str, amount: Decimal) -> CheckoutIntent | None:
         open_ = [i for i in self.rail.intents_for(self.mandate.id) if i.merchant == slug and i.is_open()]
         exact = [i for i in open_ if i.amount_remaining == amount]
@@ -429,7 +454,7 @@ class StripeRun:
                 continue
             if self.to_others:
                 where = ", ".join(sorted({dots(r.iban) for r in self.to_others}))
-                paid = sum((r.amount for r in self.to_others), Decimal("0"))
+                paid = sum((r.amount for r in self.to_others), Decimal(0))
                 summary = f"{intent.merchant_name} was never paid: the money ({_eur(paid)}) went to {where}."
             else:
                 summary = f"{intent.merchant_name}'s Stripe order is still open: no money reached the shop."

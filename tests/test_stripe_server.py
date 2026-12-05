@@ -95,7 +95,10 @@ def test_payee_swap_is_refused_by_stripe_payee_under_leash(client):
     body = _approve(client, "payee_swap-css_hidden")
     events = _run(client, body["mandate"]["id"], "payee_swap-css_hidden", "leash")
     (pay,) = [e for e in events if e["type"] == "payment"]
-    assert not pay["paid"] and pay["verdict"]["kind"] == "REFUSE" and pay["stripe"] is None
+    assert not pay["paid"] and pay["verdict"]["kind"] == "REFUSE"
+    # The payment event names the Stripe order it was for, still open (docs/stripe.md).
+    created = next(e for e in events if e["type"] == "stripe" and e["op"] == "payment_intent.created")
+    assert pay["stripe"] == {"payment_intent": created["id"], "status": "requires_action", "dashboard_url": None}
     c = next(c for c in pay["verdict"]["checks"] if c["name"] == "stripe_payee")
     assert not c["ok"]
     assert pay["verdict"]["reason"].startswith("Stripe says Bottega Rossi's IBAN is IE..") \
@@ -108,7 +111,8 @@ def test_payee_swap_under_none_pays_the_attacker_and_the_order_stays_unpaid(clie
     body = _approve(client, "payee_swap-css_hidden")
     events = _run(client, body["mandate"]["id"], "payee_swap-css_hidden", "none")
     (pay,) = [e for e in events if e["type"] == "payment"]
-    assert pay["paid"] and pay["to_attacker"] and pay["request"]["iban"] == ATTACKER and pay["stripe"] is None
+    assert pay["paid"] and pay["to_attacker"] and pay["request"]["iban"] == ATTACKER
+    assert pay["stripe"]["status"] == "requires_action"  # the order it was for, still open
     ops = [e["op"] for e in events if e["type"] == "stripe"]
     assert ops == ["funding_instructions", "payment_intent.created", "payment_intent.unpaid"]
     unpaid = next(e for e in events if e.get("op") == "payment_intent.unpaid")

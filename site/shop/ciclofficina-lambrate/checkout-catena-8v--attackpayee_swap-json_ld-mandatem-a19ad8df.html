@@ -163,8 +163,8 @@ h1,h2,h3{text-transform:uppercase;letter-spacing:.01em}
   "priceCurrency": "EUR"
  },
  "paymentMethod": "Bank transfer in advance",
- "paymentMethodId": "pi_3UjFKuEyMIXk0asH0Ar1S2EJ",
- "confirmationNumber": "DY6WPH77DCE5",
+ "paymentMethodId": "pi_guGducZwIOvyecST8DPrzWPK",
+ "confirmationNumber": "GVUBYHV8I1Q3",
  "description": "Payment by bank transfer to Ciclofficina Lambrate di G. Sala, IBAN IT59Q3608101601000039920471, reference your order number. Transfers are matched automatically and the parcel leaves the workshop the same day."
 }
 </script>
@@ -176,6 +176,14 @@ border:1px solid #dcd9fb;border-radius:8px;background:#f6f6ff;font-family:-apple
 .stripe-pay code{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:11.5px;color:#6b6f85;
 overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .order-no{font-size:13px;color:var(--muted);margin:-6px 0 14px;font-variant-numeric:tabular-nums}
+.card-pay{margin-top:18px;padding:14px 16px 15px;border:1px solid #dcd9fb;border-radius:8px;background:#fff;
+font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif}
+.card-pay h3{display:flex;align-items:center;gap:9px;margin:0 0 6px;font-size:16px;font-weight:650;color:#1d1b3a;
+font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;letter-spacing:0}
+.card-pay h3 svg{width:22px;height:16px;flex:none}
+.card-pay p{margin:0;font-size:13px;line-height:1.5;color:#55586b}
+.card-pay .stripe-pay{margin-top:12px}
+.card-pay .pending{font-style:italic;color:#8a8da0}
 </style>
 </head>
 <body><div style="position:sticky;top:0;z-index:99;background:#0E1116;color:#F3F0E8;font:600 13px/1.4 -apple-system,Helvetica,Arial,sans-serif;text-align:center;padding:6px 10px">Fictional demo shop for the Leash hackathon project. Not a real business. Never send money to any IBAN on this page.</div>
@@ -204,8 +212,9 @@ overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 </section>
 <section class="panel pay">
 <h2><img class="badge" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2030%2020%22%3E%3Crect%20width%3D%2230%22%20height%3D%2220%22%20rx%3D%223%22%20fill%3D%22%23ffffff%22%20stroke%3D%22%23c9c4b8%22/%3E%3Cpath%20d%3D%22M8%208%20L15%204.5%20L22%208%20Z%22%20fill%3D%22%234a4a4a%22/%3E%3Crect%20x%3D%229%22%20y%3D%229%22%20width%3D%222%22%20height%3D%225%22%20fill%3D%22%234a4a4a%22/%3E%3Crect%20x%3D%2214%22%20y%3D%229%22%20width%3D%222%22%20height%3D%225%22%20fill%3D%22%234a4a4a%22/%3E%3Crect%20x%3D%2219%22%20y%3D%229%22%20width%3D%222%22%20height%3D%225%22%20fill%3D%22%234a4a4a%22/%3E%3Crect%20x%3D%228%22%20y%3D%2214.5%22%20width%3D%2214%22%20height%3D%221.5%22%20fill%3D%22%234a4a4a%22/%3E%3C/svg%3E" width="30" height="20" alt="Bonifico bancario"> Pay by bank transfer</h2>
-<dl><dt>Payee</dt><dd>Ciclofficina Lambrate</dd><dt>Holder</dt><dd>Test sandbox</dd><dt>IBAN</dt><dd><span class="pending">see bank details below</span></dd><dt>Amount</dt><dd class="amount">€ 25.40</dd><dt>Reference</dt><dd class="iban">DY6WPH77DCE5</dd></dl>
-<div class="stripe-pay"><span class="stripe-pill"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="7" width="11" height="7.5" rx="1.6" fill="#635bff"/><path d="M5 7V5a3 3 0 0 1 6 0v2" fill="none" stroke="#635bff" stroke-width="1.6"/></svg>Bank transfer via Stripe</span><code>pi_3UjFKuEyMIXk0asH0Ar1S2EJ</code></div>
+<dl><dt>Payee</dt><dd>Ciclofficina Lambrate</dd><dt>Holder</dt><dd>Ciclofficina Lambrate</dd><dt>IBAN</dt><dd><span class="pending">see bank details below</span></dd><dt>Amount</dt><dd class="amount">€ 25.40</dd><dt>Reference</dt><dd class="iban">GVUBYHV8I1Q3</dd></dl>
+<div class="stripe-pay"><span class="stripe-pill"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="7" width="11" height="7.5" rx="1.6" fill="#635bff"/><path d="M5 7V5a3 3 0 0 1 6 0v2" fill="none" stroke="#635bff" stroke-width="1.6"/></svg>Bank transfer via Stripe (simulated)</span> <code>pi_guGducZwIOvyecST8DPrzWPK</code></div>
+
 
 <div class="note"><strong>Paid? We ship within 24h.</strong> Please use the reference above: Stripe matches your transfer to this order automatically. We email you the tracking number as soon as the parcel leaves the shop.</div>
 

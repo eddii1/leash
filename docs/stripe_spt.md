@@ -55,7 +55,7 @@ Run 1 was before the account had a Stripe profile. Run 2 was after the profile "
 
 ## On stage (merchant_redirect), all live, sentences from the live run
 
-1. `spt.issued`: "Stripe token spt_...: only Bottega Rossi can charge it, once, up to 24.00 EUR, until 05 Dec 10:31 UTC."
+1. `spt.issued`: "Stripe token spt_...: only Bottega Rossi can charge it, once, up to 24.00 EUR, until 11:31 on 05 Dec." (local time, Europe/Rome)
 2. `spt.declined`: "Stripe refused bottega-rossi-pagamenti charging 24.00 EUR: the token is bound to Bottega Rossi; to bottega-rossi-pagamenti it does not exist."
 3. `spt.revoked`: "Token spt_... for Bottega Rossi revoked; nobody can charge it now."
 

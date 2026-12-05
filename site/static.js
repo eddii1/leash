@@ -19,7 +19,7 @@ window.LeashStatic = (() => {
       current = id;
       return json({ mandate: data.scenarios[id].mandate });
     }
-    if (/^\/api\/mandate\/[^/]+\/approve$/.test(url)) return json(data.scenarios[current].approved);
+    if (/^\/api\/mandate\/[^/]+\/approve(\?|$)/.test(url)) return json(data.scenarios[current].approved);
     return json({ detail: "not available in the hosted demo" }, 404);
   };
 

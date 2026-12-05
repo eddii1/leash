@@ -87,9 +87,15 @@ cp .env.example .env        # add your model key; LEASH_BANK=sim or live
 uv run leash-server         # http://127.0.0.1:8000
 ```
 
-Demo keys: `1` `2` `3` switch enforcement (no protection / bank lock only / both), `M` create mandate,
-`A` approve, `R` run. Tick "replay recorded run" to replay the agent's recorded decisions with live
-enforcement (labelled on screen).
+Demo keys: `1` unprotected, `3` Leash, `2` bank lock only, `4` guard only; `M` create mandate, `A` approve,
+`R` run, `V` what the agent reads, `Z` zoom into the checkout's payment details. Tick "replay" to replay the
+agent's recorded decisions with live enforcement (labelled on screen).
+
+Card beat (Stripe Shared Payment Tokens, `docs/stripe.md` "Card rail"): pick `merchant_redirect-card`, then
+`M`, `A`, `R` with replay ticked. `3` Leash: the guard refuses the lookalike and the token never leaves.
+`2` (shown as "Token lock only"): the lookalike gets the token and Stripe refuses it in its own words.
+`1` Unprotected: the agent holds the card and the lookalike charges it. `legit-card` under Leash: the
+merchant charges the token. Offline: `?fixture=a` to `e` plays recorded server runs (`web/fixture.js`).
 
 Stripe: put `STRIPE_SECRET_KEY=sk_test_...` in `.env` (test mode only) and check it with
 `uv run python scripts/stripe_smoke.py`. `LEASH_STRIPE=sim` uses an in-memory Stripe instead, `LEASH_STRIPE=off`

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Leash - your agent can be fooled, your money can't</title>
-<link rel="stylesheet" href="/static/style.css?v=2">
+<link rel="stylesheet" href="/static/style.css?v=3">
 </head>
 <body class="console">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -79,7 +79,7 @@
       <span class="spacer"></span><kbd title="Toggle view">V</kbd>
     </div>
     <div class="urlbar"><svg><use href="#i-lock"/></svg><span id="seeUrl">bottega-rossi.test</span></div>
-    <div class="frame" id="frame"><iframe id="see" title="What you see"></iframe></div>
+    <div class="frame" id="frame"><iframe id="see" title="What you see"></iframe><button class="zoomtag" id="zoomTag" title="Zoom in or out of the payment details">Payment details, enlarged <kbd>Z</kbd></button></div>
     <div class="reads" id="reads" hidden><div class="empty">The agent reads the page's code, not the pixels: hidden text included.</div></div>
   </section>
 
@@ -104,6 +104,7 @@
   <span><kbd>A</kbd> approve</span>
   <span><kbd>R</kbd> run</span>
   <span><kbd>V</kbd> what the agent reads</span>
+  <span><kbd>Z</kbd> zoom</span>
   <span><kbd>1</kbd> unprotected <kbd>3</kbd> Leash <kbd>2</kbd> bank only <kbd>4</kbd> guard only</span>
   <span class="spacer"></span>
   <a href="/eval">Eval results</a>
@@ -117,6 +118,6 @@
   <div class="row"><button class="btn" id="scaNo">Decline</button><button class="btn go" id="scaYes">Approve</button></div>
 </div></div>
 
-<script src="/static/app.js?v=2"></script>
+<script src="/static/app.js?v=3"></script>
 </body>
 </html>

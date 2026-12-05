@@ -26,6 +26,9 @@
 html, body { margin: 0; background: var(--ink); color: var(--paper); font-family: var(--sans); -webkit-font-smoothing: antialiased; }
 button, select, textarea, input { font: inherit; color: inherit; }
 .mono, .num { font-family: var(--mono); }
+/* An svg without a size of its own never falls back to the browser's 300x150: icon-sized by default,
+   every class rule below overrides it (zero specificity). */
+:where(svg:not([width])) { width: 1em; height: 1em; }
 .hint { color: var(--mute); font-size: 13px; }
 .spacer { flex: 1; }
 [hidden] { display: none !important; }
@@ -145,7 +148,13 @@ a.chip.stripe:hover { border-color: var(--stripe-text); }
 .urlbar svg { width: 12px; height: 12px; color: var(--mute); flex-shrink: 0; }
 .urlbar span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .frame { flex: 1; min-height: 0; border-radius: 0 0 10px 10px; overflow: hidden; background: #fff; position: relative; }
-.frame iframe { border: 0; position: absolute; left: 0; top: 0; width: 1100px; transform-origin: 0 0; }
+.frame iframe { border: 0; position: absolute; left: 0; top: 0; width: 1100px; transform-origin: 0 0; transition: transform .75s cubic-bezier(.2, .8, .2, 1); }
+.frame.zoomed { background: #E9E4D8; }
+.zoomtag { position: absolute; top: 10px; right: 10px; z-index: 2; display: none; align-items: center; gap: 8px; border: 0; cursor: pointer;
+  background: rgba(10, 13, 18, .82); color: var(--paper); font-size: 12.5px; font-weight: 650; padding: 5px 7px 5px 11px; border-radius: 999px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, .25); backdrop-filter: blur(4px); animation: fade .3s .4s ease both; }
+.zoomtag kbd { color: var(--soft); border-color: rgba(255, 255, 255, .25); }
+.frame.zoomed .zoomtag { display: inline-flex; }
 .reads { flex: 1; min-height: 0; overflow: auto; background: var(--ink2); border: 1px solid var(--line); border-radius: 0 0 10px 10px; padding: 14px 16px; font-family: var(--mono); font-size: 13px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--mute); }
 .reads mark { background: var(--alarm-bg); color: #FF8A84; border-radius: 3px; padding: 2px 0; box-decoration-break: clone; -webkit-box-decoration-break: clone; outline: 1px solid var(--alarm-line); font-weight: 600; font-size: 1.12em; line-height: 1.7; }
 .empty { color: var(--mute); display: grid; place-items: center; height: 100%; text-align: center; font-family: var(--sans); font-size: 15px; padding: 20px; }
@@ -346,4 +355,29 @@ footer > :last-child { flex-shrink: 1; overflow: hidden; text-overflow: ellipsis
 .lie q b { font-family: var(--mono); color: #FF8A84; background: var(--alarm-bg); padding: 0 4px; border-radius: 4px; white-space: nowrap; }
 
 .pipe .unpaid { background: var(--alarm); color: #fff; border-color: var(--alarm); }
+.pipe i.on.paid, .pipe i.paid { background: var(--good); color: #062B1C; border-color: var(--good); }
+/* the card rail: Stripe's refusal, in its own words */
+.ans.refusal { border-color: var(--alarm-line); background: linear-gradient(0deg, var(--alarm-bg), var(--alarm-bg)), var(--ink2); }
+.ans.refusal .at b, .ans.card .at b { white-space: normal; }
+.ans .words { grid-column: 2 / -1; font-family: var(--mono); color: var(--paper); font-size: 13px; line-height: 1.4; overflow-wrap: break-word; }
+.ans .standin { display: block; font-family: var(--sans, inherit); font-style: normal; color: var(--mute); font-size: 11.5px; margin-top: 3px; }
+.ans.card .at span { white-space: normal; }
+.ans.stripe > svg { width: 18px; height: 18px; }
+.iwords { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: -8px 0 20px; font-family: var(--mono); font-size: clamp(14px, calc(.45vw + 8px), 18px); color: var(--paper); }
+.iwords svg { width: 20px; height: 20px; flex-shrink: 0; }
+.iwords small { flex-basis: 100%; font-family: var(--sans); font-size: 12.5px; color: var(--mute); margin-left: 30px; }
 .pipe .open { color: var(--soft); }
+/* 900-high screens: the whole verdict, Stripe order included, stays in view without scrolling */
+@media (max-height: 980px) {
+  .vreason { margin: 8px 0 10px; font-size: 16px; }
+  .ck { padding: 6px 0; }
+  .ck .cv { margin-top: 1px; font-size: 13px; }
+  .okchips { padding-top: 7px; gap: 3px 12px; }
+  .answers { gap: 6px; margin-top: 9px; }
+  .ans { padding: 6px 11px; }
+}
+/* A narrow pane: the lie keeps its first lines (the attacker's IBAN), the zoomed payment details keep the room. */
+@media (max-width: 1600px) {
+  .frame.zoomed ~ .lie { padding: 10px 14px 11px; }
+  .frame.zoomed ~ .lie q { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; margin-top: 6px; }
+}

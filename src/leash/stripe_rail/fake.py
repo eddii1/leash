@@ -55,7 +55,9 @@ def unflatten(pairs: list[tuple[str, str]]) -> dict[str, Any]:
 
 
 class FakeStripe:
-    def __init__(self, account_holder: str = "Stripe test account (simulated)") -> None:
+    def __init__(self, account_holder: str | None = None) -> None:
+        # None: the merchant's own name, as a real virtual-IBAN account holder line reads. A label such as
+        # "test account (simulated)" on the checkout made the agent doubt clean purchases.
         self.account_holder = account_holder
         self.customers: dict[str, dict] = {}
         self.intents: dict[str, dict] = {}
@@ -147,7 +149,8 @@ class FakeStripe:
             bban = {"IE": f"IRBB931758{n:08d}", "DE": f"{n:018d}", "FR": f"{n:023d}", "NL": f"CITI{n:010d}"}[country]
             self.ibans[cid] = (country, make_iban(country, bban))
         _, iban = self.ibans[cid]
-        return {"iban": {"account_holder_name": self.account_holder, "bic": _BIC[country], "country": country,
+        holder = self.account_holder or str(self.customers[cid].get("name") or "").split(" · ")[0]
+        return {"iban": {"account_holder_name": holder, "bic": _BIC[country], "country": country,
                          "iban": iban}, "supported_networks": ["sepa"], "type": "iban"}
 
     def _funding_instructions(self, cid: str, q: dict) -> dict:

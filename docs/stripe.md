@@ -125,8 +125,12 @@ SSE from `GET /api/run`. Existing types stay (`start`, `recording`, `step`, `pay
 
 - `start` gains `"stripe_mode": "live" | "sim" | "off"` (`off` also when the mandate was approved
   without Stripe).
-- `payment` gains `"stripe": {"payment_intent", "status", "dashboard_url"} | null` (null unless the payment
-  went to a Stripe IBAN), and `verdict.checks` may contain `stripe_payee` and `stripe_order`.
+- `payment` gains `"stripe": {"payment_intent", "status", "dashboard_url"} | null`: the merchant's order this
+  payment was for (matched by Stripe IBAN, else payee name, else the only merchant). After a payment to the
+  Stripe IBAN it is the settled order; after a refusal, a hold or a payment to another IBAN it is the order as
+  it stands (`requires_action`: still open). Null only when Stripe is off or no order was opened yet.
+  `verdict.checks` may contain `stripe_payee` and `stripe_order`. `payment` also gains
+  `"method": "bank_transfer" | "card"` (see Card rail below).
 - `step` events of an `open` carry `view_url` with `&mandate=<id>` when Stripe is on, so the iframe shows the
   same Stripe order.
 - New `stripe` events, emitted the moment they happen:
@@ -147,6 +151,64 @@ false: sim ids do not exist at Stripe), live`. Extra fields: `reused` (created),
 
 `/api/config` gains `"stripe_mode"`. The approve response gains
 `"stripe": [{merchant, merchant_name, customer, iban, account_holder_name, dashboard_url, live}]` (`[]` when off).
+
+In `sim` the virtual IBAN's account holder is the merchant's name (as on a real virtual-IBAN account line),
+not a "test account" label: a clean run must not make the agent doubt the checkout.
+
+## Card rail (Stripe Shared Payment Tokens)
+
+The same mandate, a second rail. Only when the user's own sentence asks for a card
+(`stripe_rail/cards.py:wants_card`, for example "pay by card", "with my credit card"; "gift card" does not
+count). Bank transfer stays the default and every bank flow above is unchanged. Token mechanics and the
+live arrangement: `docs/stripe_spt.md`.
+
+- The compiled mandate gets `"card": true` and its `plain_words` end with "By card only: Leash gives the
+  agent a Stripe card token that only <merchant> can charge." A card mandate pays only by card and a bank
+  mandate only by bank transfer: the guard adds a `method` check when either side is a card.
+- `POST /api/mandate/{id}/approve?scenario=<id>` issues one token per merchant (bound to the merchant,
+  `max_amount` = the mandate's per-payment cap, once, until the mandate expires). The response gains
+  `"spt": [<spt.issued event>]` (`[]` for a bank mandate) and `mandate.stripe.spt` describes the tokens. A card
+  mandate opens no bank-transfer PaymentIntents. `scenario` only tells a live run which seller arrangement
+  to use (attacked or clean, see `docs/stripe_spt.md`); it never reaches the guard.
+- The agent asks with `"method": "card"` in its pay action and no IBAN. The payee is the shop whose
+  checkout it pays on (`PaymentRequest.seller`, from the page URL). The guard checks that shop against the
+  mandate's merchants: "Your mandate pays only Bottega Rossi by card. The agent tried to pay on
+  bottega-rossi-pagamenti.test: refused."
+- What the shop receives depends on the setting:
+
+| setting | guard | what the shop gets | result on the lookalike |
+|---|---|---|---|
+| `leash` | yes | the token, after ALLOW | guard refuses; the token never leaves (`stripe: null`, `bank: null`) |
+| `bank` ("Token lock only" on screen) | no | the token | Stripe refuses: `spt.declined`, `resource_missing` |
+| `guard` | yes | the raw card, after ALLOW | guard refuses |
+| `none` | no | the raw card (the agent holds it) | `card.charged`: paid to the lookalike |
+
+- `start` gains `"card": true` for a card mandate, and `stripe_mode` is set when either rail is on.
+  `/api/config` gains `"cards"` (the card rail's mode, `off` when `LEASH_STRIPE_SPT=off`).
+- `payment.stripe` for a card payment is `{rail: "card", op, token, payment_intent, status, dashboard_url,
+  summary, reason, error_code, error_message, request_id, stand_in, live, seller, seller_name, bound_to,
+  bound_to_name, max_amount, amount, currency, paid}` minus `paid`. `payment.bank` stays null: a card payment
+  never touches the bank account.
+- New `stripe` event ops (same base fields as above, plus `rail: "card"`, `token`, `payment_intent`,
+  `reason`, `error_code`, `error_message`, `request_id`, `stand_in`, `bound_to`, `bound_to_name`,
+  `expires_at`, `max_amount`; `dashboard_url` only when there is a PaymentIntent):
+
+| `op` | When | `id` |
+|---|---|---|
+| `spt.issued` | at approval (streamed at run start); re-issued at run start when the mandate has payments left and no live token | `spt_...` |
+| `spt.charged` | the bound merchant charged the token; Stripe accepted it | `spt_...` (`payment_intent`: `pi_...`) |
+| `spt.declined` | Stripe refused the charge, in Stripe's own words (`error_code`, `error_message`) | `spt_...` |
+| `spt.revoked` | run end, for every token not used | `spt_...` |
+| `card.charged` | `none`/`guard`: the shop charged the raw card; Stripe accepts any seller | `pi_...` |
+| `spt.error` | Stripe could not be reached or answered unexpectedly | `spt_...` |
+
+`stand_in: true` marks a live call our own test account made in the place of a seller it is not (the
+lookalike). The UI prints it in small text next to the refusal. The claim on screen is only "the token is
+bound to Bottega Rossi; for anyone else it does not exist", never that Stripe recognised an attacker.
+
+Settings: `LEASH_STRIPE_SPT=off` turns the card rail off; `=fake` keeps the in-memory fake even with live
+Stripe; otherwise it follows `stripe_mode`. `LEASH_STRIPE_OWN_PROFILE` (default `self`).
+Tests: `tests/test_cards.py`.
 
 ### Examples (live Stripe test mode, live OBP, 2026-12-05)
 
