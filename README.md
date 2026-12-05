@@ -18,6 +18,7 @@ Your agent can be fooled. Your money can't.</p>
 <p>
 <a href="https://eduardtudoran.com/leash/"><b>Live demo</b></a> &nbsp;·&nbsp;
 <a href="https://eduardtudoran.com/leash/slides/"><b>Slides</b></a> &nbsp;·&nbsp;
+<a href="https://eduardtudoran.com/leash/pitch/"><b>One-page pitch</b></a> &nbsp;·&nbsp;
 <a href="#the-presentation"><b>Deck preview</b></a> &nbsp;·&nbsp;
 <a href="#quickstart-no-keys-needed"><b>Run it locally</b></a>
 </p>
@@ -248,7 +249,8 @@ uvx ruff check src tests scripts
 | `docs/production.md` | Production design on Stripe Connect. |
 | `docs/investigator.md` | The investigator: tools, finding format, SSE events, recordings, evaluation. |
 | `docs/pitch.md` | Pitch, demo cues, likely jury questions. |
-| `docs/presentation/` | Ten-slide hosted HTML presentation, assets, keyboard controls and print stylesheet. |
+| `docs/presentation/` | Ten-slide hosted HTML presentation, assets, keyboard controls and print stylesheet; `SCRIPT.md` is the 3-minute pitch script. |
+| `docs/one-page-pitch/` | Single-page A4 pitch in HTML and PDF ([live](https://eduardtudoran.com/leash/pitch/)). |
 | `docs/demo-ux.md` | Screen-by-screen design brief and demo script. |
 | `docs/theme.md` | Visual theme tokens and components. |
 

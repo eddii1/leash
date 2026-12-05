@@ -122,3 +122,16 @@ main.stage { position: relative; min-height: 0; overflow: hidden; }
 /* ---------- key strip ---------- */
 footer.keys { display: none; }
 @media (max-width: 1279px) { .brand span { display: none; } }
+
+/* Step bar and mode badges polish: thin outline numbers and connectors, one neutral badge style with a status dot */
+.steps button .n { border-width: 1px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.steps button.reached:not(.on) .n { border-color: var(--stripe-border); background: var(--surface); color: var(--stripe-text); }
+.steps i.sep { width: 18px; height: 1px; background: var(--border); }
+.badge, .badge.stripe { gap: 7px; height: 30px; padding: 0 11px; font-size: 13px; font-weight: 600; color: var(--text-soft); background: var(--surface); border: 1px solid var(--border); border-radius: 999px; box-shadow: 0 1px 2px rgba(10, 37, 64, .05); }
+.badge.bank svg { color: var(--text-muted); }
+.badge.stripe svg { color: var(--stripe); }
+.badge::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--border-strong); }
+.badge.live::after { width: 6px; height: 6px; background: var(--ok); box-shadow: 0 0 0 3px var(--ok-bg); }
+@media (max-width: 1679px) {
+  .steps i.sep { width: 14px; }
+}

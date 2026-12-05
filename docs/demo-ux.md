@@ -54,14 +54,16 @@ Every button shows its key chip. **Motion:** 250 ms slide between screens; insid
 
 ```
 | "Buy a [Lamy Safari ... charcoal] from [Bottega Rossi], [up to 30 euros]." |
-|   SHOP       Bottega Rossi           <- "from Bottega Rossi"                |
-|   PRODUCT    Lamy Safari, charcoal   <- "Lamy Safari fountain pen..."       |
-|   MAX PRICE  €30                     <- "up to 30 euros"                    |
-|   PAYMENTS   1                       (Leash default: one item)              |
-|   EXPIRES    in 30 minutes           (Leash default)                        |
+| MANDATE FIELD      EXTRACTED VALUE          SOURCE IN YOUR WORDS            |
+| merchant_slugs[]   Bottega Rossi            <- "from Bottega Rossi"         |
+| items[]            Lamy Safari, charcoal    <- "Lamy Safari fountain pen..."|
+| max_per_payment    €30                      <- "up to 30 euros"             |
+| max_payments       1                        (Leash default: one item)       |
+| expires_at         in 30 minutes            (Leash default)                 |
 ```
 
 - Title: "Your words, as rules". Loading: "Reading your sentence..."
+- A mapping table shows the technical mandate field, extracted value, and exact source phrase for each rule.
 - Rows appear 400 ms apart; the source words highlight at the same moment. Rows not from the words say
   "(Leash default)" in grey.
 - Footer: "Written from your words only. The agent has not opened a single page yet."

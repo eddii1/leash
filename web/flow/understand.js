@@ -81,25 +81,25 @@
     const product = x.product || (m.items || []).join(", ");
     const minutes = x.expires_in_minutes ?? Math.round((new Date(x.expires_at || m.expires_at) - Date.now()) / 60000);
     const out = [
-      { f: "shop", k: "Shop", v: merchants.map((mm) => mm.name).join(" or "), spans: shopSpans,
+      { f: "shop", key: "merchant_slugs[]", k: "Shop", v: merchants.map((mm) => mm.name).join(" or "), spans: shopSpans,
         sub: inferred.length ? "closest match, you confirm it" : "", none: "(matched by Leash)" },
-      { f: "product", k: "Product", v: product || "anything they sell", spans: [productSpan(s, product, shopSpans[0]) || howSpan(s, how, "product")].filter(Boolean),
+      { f: "product", key: "items[]", k: "Product", v: product || "anything they sell", spans: [productSpan(s, product, shopSpans[0]) || howSpan(s, how, "product")].filter(Boolean),
         none: "(not named)" },
-      { f: "price", k: "Max price", v: Number(total) !== Number(per) ? `${eur(per)} each, ${eur(total)} in total` : eur(cap),
+      { f: "price", key: "max_per_payment", k: "Max price", v: Number(total) !== Number(per) ? `${eur(per)} each, ${eur(total)} in total` : eur(cap),
         spans: [howSpan(s, how, "amount") || amountSpan(s, cap)].filter(Boolean), none: "(Leash default)" },
-      { f: "payments", k: "Payments", v: String(n), spans: [isDefault(how, "payments") ? null : howSpan(s, how, "payments") || reSpan(s, PAYMENTS)].filter(Boolean),
+      { f: "payments", key: "max_payments", k: "Payments", v: String(n), spans: [isDefault(how, "payments") ? null : howSpan(s, how, "payments") || reSpan(s, PAYMENTS)].filter(Boolean),
         none: n === 1 ? "(Leash default: one item)" : "(Leash default)" },
-      { f: "expires", k: "Expires", v: minutes > 0 ? `in ${minutes} minutes` : `at ${hhmm(m.expires_at)}`,
+      { f: "expires", key: "expires_at", k: "Expires", v: minutes > 0 ? `in ${minutes} minutes` : `at ${hhmm(m.expires_at)}`,
         sub: minutes > 0 ? `until ${hhmm(x.expires_at || m.expires_at)}` : "",
         spans: [isDefault(how, "expiry") ? null : howSpan(s, how, "expiry") || reSpan(s, EXPIRES)].filter(Boolean), none: "(Leash default)" },
     ];
     for (const name of x.unknown_merchants || []) {
       // A shop the sentence names that the bank's directory does not know: screen 3 looks it up at Stripe.
-      out.splice(1, 0, { f: "unknown", k: "Also named", v: name, warn: true, sub: "not a shop Leash knows: checked at Stripe next",
+      out.splice(1, 0, { f: "unknown", key: "unresolved_merchant", k: "Also named", v: name, warn: true, sub: "not a shop Leash knows: checked at Stripe next",
         spans: [withCue(s, find(s, name))].filter(Boolean), none: "" });
     }
     if (m.card) {
-      out.push({ f: "card", k: "Pay by", v: "Card, with a Stripe token", stripe: true,
+      out.push({ f: "card", key: "method", k: "Pay by", v: "Card, with a Stripe token", stripe: true,
         spans: [reSpan(s, CARD)].filter(Boolean), none: "(your words)" });
     }
     // Proof: how the price was read (two readings agree), and by what.
@@ -145,15 +145,18 @@
     el.innerHTML = `<div class="mid">
       <div class="label">Your words, as rules</div>
       <p class="said">“${marked(s, rows)}”</p>
-      <div class="rules">${rows.map((r) => `
-        <div class="rule${r.stripe ? " stripe" : ""}${r.warn ? " warn" : ""}" data-f="${r.f}">
-          <span class="k">${esc(r.k)}</span>
-          <span class="v">${r.stripe ? icon("card") : ""}${esc(r.v)}${r.sub ? `<small>${esc(r.sub)}</small>` : ""}</span>
-          <span class="src">${r.spans.length
-            ? `<i>←</i> “${esc(r.spans.map((sp) => s.slice(sp[0], sp[1])).join("” “"))}”`
-            : `<em>${esc(r.none)}</em>`}</span>
-        </div>`).join("")}
-      </div>
+      <table class="rules mapping" aria-label="How your words map to the payment mandate">
+        <thead><tr><th scope="col">Mandate field</th><th scope="col">Extracted value</th><th scope="col">Source in your words</th></tr></thead>
+        <tbody>${rows.map((r) => `
+          <tr class="rule${r.stripe ? " stripe" : ""}${r.warn ? " warn" : ""}" data-f="${r.f}">
+            <td class="k"><code>${esc(r.key)}</code><small>${esc(r.k)}</small></td>
+            <td class="v">${r.stripe ? icon("card") : ""}${esc(r.v)}${r.sub ? `<small>${esc(r.sub)}</small>` : ""}</td>
+            <td class="src">${r.spans.length
+              ? `<i>←</i> “${esc(r.spans.map((sp) => s.slice(sp[0], sp[1])).join("” “"))}”`
+              : `<em>${esc(r.none)}</em>`}</td>
+          </tr>`).join("")}
+        </tbody>
+      </table>
       <p class="foot">Written from your words only. The agent has not opened a single page yet.</p>
       ${proof.length ? `<div class="proof">${proof.map(esc).join("<br>")}</div>` : ""}</div>
       <div class="actions">

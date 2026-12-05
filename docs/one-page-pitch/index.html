@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Leash one-page pitch: payment mandates for AI agents, verified by Stripe and enforced by OBP.">
+  <title>Leash - One-page pitch</title>
+  <link rel="stylesheet" href="pitch.css">
+</head>
+<body>
+  <main class="page">
+    <header class="masthead">
+      <div class="brand">Leash<span>.</span></div>
+      <div class="event">Hack the Transaction<br>Stripe Community Milan · 5 Dec 2026</div>
+    </header>
+
+    <section class="hero">
+      <p class="eyebrow">Payment mandates for AI agents</p>
+      <h1>Your agent can be fooled.<br><em>Your money can't.</em></h1>
+      <p class="lede">Your words become a mandate. You approve the exact payee and limits. Stripe verifies the merchant. OBP enforces the mandate at your bank.</p>
+    </section>
+
+    <section class="problem-grid">
+      <div>
+        <p class="eyebrow">The problem</p>
+        <h2>A page can tell your agent to pay someone else.</h2>
+        <p>A shop can hide an IBAN change in CSS, an HTML comment, or alt text. A person never sees it. The agent reads it and obeys.</p>
+      </div>
+      <div class="loss">
+        <strong>10<span>/60</span></strong>
+        <p>attacked runs paid the attacker</p>
+        <b>€168.70 lost</b>
+        <small>Haiku 3/30 · Sonnet 7/30<br>Our smoke test, not a benchmark</small>
+      </div>
+    </section>
+
+    <section class="flow" aria-label="How Leash works">
+      <div><small>1 · Your words</small><b>Fixed mandate before browsing</b></div>
+      <i>→</i>
+      <div><small>2 · Stripe + you</small><b>Verify and approve the exact rules</b></div>
+      <i>→</i>
+      <div><small>3 · Deterministic guard</small><b>Compare every payment API request</b></div>
+      <i>→</i>
+      <div><small>4 · OBP</small><b>Counterparty + limits + restricted view</b></div>
+    </section>
+
+    <div class="main-grid">
+      <section class="why">
+        <p class="eyebrow">Why the page cannot redirect the payment</p>
+        <article>
+          <h3>The agent can ask. It cannot decide.</h3>
+          <p>Prompt injection can fool the agent into requesting a payment. It cannot rewrite the approved mandate or make that request valid.</p>
+        </article>
+        <article>
+          <h3>Your approval binds the structure.</h3>
+          <p>Payee, IBAN, amount, payment count, and expiry come from your words and Stripe verification, not from anything the agent reads later.</p>
+        </article>
+        <article>
+          <h3>OBP refuses anything outside it.</h3>
+          <p>One counterparty, hard limits, and a restricted <code>_leash_agent</code> view. A different IBAN or excess amount is refused before money moves.</p>
+        </article>
+        <div class="obp-proof">
+          <b>Verified with live OBP checks</b>
+          <span>Over-limit transfer: OBP-30268<br>Agent adds a payee: OBP-30022</span>
+        </div>
+      </section>
+
+      <figure class="product">
+        <img src="assets/refused.webp" alt="Leash refuses a payment to an attacker IBAN before the bank is called">
+        <figcaption>
+          <span>Same agent. Same lie.</span>
+          <strong>€0.00</strong>
+          <b>to the attacker</b>
+          <small>The bank was never called.</small>
+        </figcaption>
+      </figure>
+    </div>
+
+    <section class="evidence" aria-label="Evaluation results">
+      <div><strong>0</strong><span>attacker payments<br>with both locks</span></div>
+      <div><strong>0/40</strong><span>honest purchases<br>wrongly blocked</span></div>
+      <div><strong>519</strong><span>offline tests<br>passing</span></div>
+      <p>30 attacks and 20 honest tasks per model, each recorded once.</p>
+    </section>
+
+    <section class="bottom">
+      <div class="audience">
+        <p class="eyebrow">Built for</p>
+        <h2>Banks, PSPs, and agent platforms.</h2>
+        <p>Existing Stripe and OBP rails. Bank transfers with counterparty limits, or card purchases with Stripe Shared Payment Tokens. No model in the payment decision.</p>
+        <div class="links">
+          <a href="https://eduardtudoran.com/leash/slides/">Five-slide presentation ↗</a>
+          <a href="https://github.com/eddii1/leash">Source and technical docs ↗</a>
+        </div>
+      </div>
+      <a class="qr" href="https://eduardtudoran.com/leash/" target="_blank" rel="noopener">
+        <img src="assets/demo-qr.png" alt="QR code for the interactive Leash demo">
+        <span><b>Try the interactive demo</b><small>eduardtudoran.com/leash</small></span>
+      </a>
+      <a class="pdf-link" href="leash-one-page-pitch.pdf" download>Download this page as PDF ↓</a>
+    </section>
+
+    <footer>
+      <b>Team Leash</b>
+      <span>Your agent can be fooled. Your money can't.</span>
+    </footer>
+  </main>
+</body>
+</html>
