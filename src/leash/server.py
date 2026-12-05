@@ -11,7 +11,6 @@ import threading
 import time
 import uuid
 from decimal import Decimal
-from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
@@ -22,13 +21,12 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from leash import agent as agent_mod
-from leash import compiler, registry
+from leash import compiler, registry, shops
 from leash.bank.base import BankAdapter
 from leash.bank.sim import SimBank
 from leash.enforce import Executor
 from leash.models import Mandate, now
 from leash.receipt import AuditLog
-from leash import shops
 from leash.shops.render import checkout_target
 from leash.stripe_rail.api import StripeError
 from leash.stripe_rail.rail import StripeRail, StripeRun, make_rail

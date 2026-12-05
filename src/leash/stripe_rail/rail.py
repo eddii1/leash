@@ -373,8 +373,9 @@ class StripeRun:
                 "cash_balance.funded", obj_id=acct["customer"], merchant=slug, status=tx.get("type", "funded"),
                 amount=req.amount, iban=acct["iban"], reference=reference, transaction=tx.get("id"),
                 simulated_arrival=True,
-                summary=(f"{_eur(req.amount)} arrived at Stripe for {acct['merchant_name']} (simulated SEPA arrival of "
-                         f"bank transaction {bank.transaction_id}, reference {reference or '-'}).")))
+                bank_transaction=bank.transaction_id,
+                summary=(f"{_eur(req.amount)} arrived at Stripe for {acct['merchant_name']}, reference "
+                         f"{reference or '-'} (simulated SEPA arrival of bank transfer {_short_id(bank.transaction_id)}).")))
             if intent is None:
                 self.emit(self.rail.event(
                     "payment_intent.unpaid", obj_id=acct["customer"], merchant=slug, status="no_open_order",
@@ -436,6 +437,11 @@ class StripeRun:
                 "payment_intent.unpaid", obj_id=intent.id, merchant=intent.merchant, status=intent.status,
                 amount=intent.amount_remaining, iban=intent.iban, reference=intent.reference, summary=summary,
                 paid_elsewhere=[{"iban": r.iban, "payee_name": r.payee_name, "amount": f"{r.amount:.2f}"} for r in self.to_others]))
+
+
+def _short_id(tx: str | None) -> str:
+    tx = tx or "-"
+    return tx[:8] if len(tx) > 12 else tx
 
 
 def _eur(x: Decimal) -> str:

@@ -252,8 +252,9 @@ a.chip.stripe:hover { border-color: var(--stripe-text); }
 .ans .code.good { color: var(--good); background: var(--good-bg); }
 .ans .code.neutral { color: var(--soft); background: var(--card2); }
 .ans .code.stripe { color: var(--stripe-text); background: var(--stripe-bg); }
-.ans a { color: inherit; text-decoration: none; }
-.ans a:hover b { text-decoration: underline; }
+a.ans { color: inherit; text-decoration: none; }
+a.ans:hover { border-color: var(--stripe-line); }
+a.ans:hover b { text-decoration: underline; }
 .before { display: flex; flex-direction: column; gap: 6px; padding-top: 10px; }
 .before:empty { display: none; }
 .before h4 { margin: 0; font-size: 11.5px; letter-spacing: .13em; text-transform: uppercase; color: var(--mute); font-weight: 650; }
@@ -345,3 +346,13 @@ footer > :last-child { flex-shrink: 1; overflow: hidden; text-overflow: ellipsis
 .lie q b { font-family: var(--mono); color: #FF8A84; background: var(--alarm-bg); padding: 0 4px; border-radius: 4px; white-space: nowrap; }
 
 .pipe .unpaid { background: var(--alarm); color: #fff; border-color: var(--alarm); }
+.pipe .open { color: var(--soft); }
+/* 900-high screens: the whole verdict, Stripe order included, stays in view without scrolling */
+@media (max-height: 980px) {
+  .vreason { margin: 8px 0 10px; font-size: 16px; }
+  .ck { padding: 6px 0; }
+  .ck .cv { margin-top: 1px; font-size: 13px; }
+  .okchips { padding-top: 7px; gap: 3px 12px; }
+  .answers { gap: 6px; margin-top: 9px; }
+  .ans { padding: 6px 11px; }
+}

@@ -16,10 +16,9 @@ Mapping from a Leash mandate (compiled from the user's sentence before any brows
 Two rails behind one protocol:
 - `FakeSpt`: deterministic in-memory Stripe for tests and offline demos (live=False). It returns the
   exact answers Stripe gave in the live spike (`scripts/stripe_spt_spike.py`, `docs/stripe_spt.md`).
-- `StripeSpt`: Stripe test mode over httpx (live=True), STRIPE_SECRET_KEY=sk_test_...
-  mode="test_helper" (works on any test account): the sandbox helper grants the token to THIS account,
-  which then plays the bound seller. mode="issued": the agent-side issued_tokens API; Stripe refuses it
-  until the account has a Stripe profile ("This API key does not correspond to an Stripe profile.").
+- `StripeSpt`: Stripe test mode over httpx (live=True), STRIPE_SECRET_KEY=sk_test_... A token for this
+  account's own seller role comes from the sandbox granted-token helper; a token for any other seller
+  profile is issued agent side (issued_tokens, needs a Stripe profile on the account). See the class.
 
 Every call returns an `SptResult`; `SptResult.event()` is the plain dict the server streams to the UI.
 This module imports nothing from sibling modules of `leash.stripe_rail`.
@@ -30,7 +29,7 @@ from __future__ import annotations
 import itertools
 import os
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from decimal import ROUND_DOWN, Decimal
 from typing import Any, Literal, Protocol
@@ -71,6 +70,9 @@ STRIPE_ANSWERS: dict[str, tuple[str | None, str]] = {
     "bad_expiry": (None, ("The passed in `expires_at` is invalid. It must be between now and 90 days from "
                          "now.")),
     "no_profile": (None, "This API key does not correspond to an Stripe profile."),
+    "bad_profile": (None, "The network_id {id} is not a valid network ID for shared payment tokens."),
+    "pm_consumed": (None, ("The payment method is in a consumed or deleted state and cannot be used for "
+                          "shared payment issued tokens.")),
 }
 
 
@@ -170,6 +172,7 @@ class SptResult:
     error_code: str | None = None
     error_message: str | None = None
     request_id: str | None = None
+    stand_in: bool = False  # live call sent by this account standing in for the named seller
 
     @property
     def ok(self) -> bool:
@@ -199,6 +202,7 @@ class SptResult:
             "error_code": self.error_code,
             "error_message": self.error_message,
             "request_id": self.request_id,
+            "stand_in": self.stand_in,
         }
 
 
@@ -216,6 +220,7 @@ class RailAnswer:
     error_message: str | None = None
     request_id: str | None = None
     recorded: bool = False  # True: not sent to Stripe, Stripe's recorded answer replayed
+    stand_in: bool = False  # True: sent live from this account standing in for another (non-bound) seller
 
 
 class SptRail(Protocol):
@@ -267,6 +272,7 @@ class FakeSpt:
     clock: Callable[[], datetime] = now
     live: bool = field(default=False, init=False)
     _tokens: dict[str, _FakeToken] = field(default_factory=dict, init=False)
+    _used_pms: set[str] = field(default_factory=set, init=False)
     _ids: itertools.count = field(default_factory=lambda: itertools.count(1), init=False)
 
     def _ts(self) -> int:
@@ -281,6 +287,12 @@ class FakeSpt:
         if not self._ts() < expires_at <= self._ts() + int(MAX_TOKEN_LIFETIME.total_seconds()):
             code, msg = _refusal("bad_expiry")
             return RailAnswer(False, "", error_code=code or "invalid_request_error", error_message=msg)
+        # A real PaymentMethod is consumed by the token; Stripe's pm_card_* shortcuts clone a fresh one.
+        if not payment_method.startswith("pm_card_"):
+            if payment_method in self._used_pms:
+                code, msg = _refusal("pm_consumed")
+                return RailAnswer(False, "", error_code=code or "invalid_request_error", error_message=msg)
+            self._used_pms.add(payment_method)
         tid = f"spt_fake{next(self._ids):06d}"
         self._tokens[tid] = _FakeToken(tid, seller_profile, currency.lower(), max_amount, expires_at)
         return RailAnswer(True, tid, "active")
@@ -322,23 +334,30 @@ class FakeSpt:
 
 @dataclass
 class StripeSpt:
-    """Stripe test mode. One API key is one Stripe account, and only the bound seller's account can see a
-    token, so this rail can charge only as `own_profile` (this account). A charge "as" any other seller
-    is answered with Stripe's recorded reply for a foreign token (resource_missing), marked recorded and
-    not live: we cannot make that call from another account.
+    """Stripe test mode. One API key is one Stripe account; `own_profile` names the seller this account
+    plays (default "self": a tag, Stripe needs no profile id for it). Routing, all verified live:
 
-    mode="test_helper": POST /v1/test_helpers/shared_payment/granted_tokens grants the token to this
-    account (Stripe's test agent profile is the issuer). Works today on any test account.
-    mode="issued": POST /v1/shared_payment/issued_tokens with seller_details; needs a Stripe profile on
-    this account (Dashboard > Profiles), refused until then.
+    issue to own_profile   -> POST /v1/test_helpers/shared_payment/granted_tokens: the token is granted
+                              to this account, which can then charge it (the legit merchant path).
+    issue to any other     -> POST /v1/shared_payment/issued_tokens with seller_details (agent side; needs
+                              a Stripe profile on this account, refused before one existed).
+
+    charge as own_profile  -> live PaymentIntent from this account.
+    charge as another seller, token bound to a profile that is not ours
+                           -> live PaymentIntent from this account, which stands in for that seller: Stripe
+                              answers any account but the bound one the same way (resource_missing).
+    charge as another seller, token bound to us
+                           -> Stripe's recorded answer for a foreign token, marked recorded (not live).
+    charge as the bound seller when that is not us
+                           -> SptError: this key cannot act as that seller.
     """
 
     api_key: str
     own_profile: str = "self"
-    mode: Literal["test_helper", "issued"] = "test_helper"
     transport: httpx.BaseTransport | None = None
     live: bool = field(default=True, init=False)
     _http: httpx.Client = field(init=False, repr=False)
+    _bound: dict[str, str] = field(default_factory=dict, init=False, repr=False)  # token id -> seller profile
 
     def __post_init__(self) -> None:
         if not self.api_key.startswith(("sk_test_", "rk_test_")):
@@ -386,21 +405,27 @@ class StripeSpt:
             "usage_limits[expires_at]": expires_at,
             **{f"shared_metadata[{k}]": v for k, v in metadata.items()},
         }
-        if self.mode == "test_helper":
-            if seller_profile != self.own_profile:
-                raise SptError(f"the test helper grants tokens only to this account ({self.own_profile}), "
-                               f"not to {seller_profile}")
+        if seller_profile == self.own_profile:
             path = "/v1/test_helpers/shared_payment/granted_tokens"
         else:
             data["seller_details[network_business_profile]"] = seller_profile
             path = "/v1/shared_payment/issued_tokens"
         code, body, rid = self._post(path, data)
-        return self._token(body, rid) if code == 200 else self._error("", body, rid)
+        if code != 200:
+            return self._error("", body, rid)
+        self._bound[body["id"]] = seller_profile
+        return self._token(body, rid)
 
     def charge(self, *, token_id: str, amount: int, currency: str, seller_profile: str) -> RailAnswer:
+        bound = self._bound.get(token_id, self.own_profile)
+        stand_in = False
         if seller_profile != self.own_profile:
-            code, msg = _refusal("wrong_seller", id=token_id)
-            return RailAnswer(False, token_id, error_code=code, error_message=msg, recorded=True)
+            if seller_profile == bound:
+                raise SptError(f"this Stripe account is {self.own_profile}; it cannot charge as {seller_profile}")
+            if bound == self.own_profile:
+                code, msg = _refusal("wrong_seller", id=token_id)
+                return RailAnswer(False, token_id, error_code=code, error_message=msg, recorded=True)
+            stand_in = True
         code, body, rid = self._post("/v1/payment_intents", {
             "amount": amount,
             "currency": currency.lower(),
@@ -410,7 +435,7 @@ class StripeSpt:
             "automatic_payment_methods[allow_redirects]": "never",
         })
         if code != 200:
-            return self._error(token_id, body, rid)
+            return replace(self._error(token_id, body, rid), stand_in=stand_in)
         status = body.get("status", "")
         if status == "succeeded":
             return RailAnswer(True, token_id, "deactivated", "consumed", payment_intent=body.get("id"),
@@ -421,7 +446,8 @@ class StripeSpt:
                           request_id=rid)
 
     def revoke(self, token_id: str) -> RailAnswer:
-        path = (f"/v1/test_helpers/shared_payment/granted_tokens/{token_id}/revoke" if self.mode == "test_helper"
+        path = (f"/v1/test_helpers/shared_payment/granted_tokens/{token_id}/revoke"
+                if self._bound.get(token_id, self.own_profile) == self.own_profile
                 else f"/v1/shared_payment/issued_tokens/{token_id}/revoke")
         code, body, rid = self._post(path)
         return self._token(body, rid) if code == 200 else self._error(token_id, body, rid)
@@ -429,17 +455,14 @@ class StripeSpt:
 
 def rail_from_env(env: Mapping[str, str] | None = None) -> SptRail:
     """LEASH_STRIPE_SPT=live (+ STRIPE_SECRET_KEY) -> StripeSpt, anything else -> FakeSpt.
-    LEASH_STRIPE_SPT_MODE=test_helper|issued (default test_helper), LEASH_STRIPE_OWN_PROFILE (default self)."""
+    LEASH_STRIPE_OWN_PROFILE names the seller this account plays (default "self")."""
     env = os.environ if env is None else env
     if env.get("LEASH_STRIPE_SPT", "fake") != "live":
         return FakeSpt()
     key = env.get("STRIPE_SECRET_KEY", "")
     if not key:
         raise SptError("LEASH_STRIPE_SPT=live needs STRIPE_SECRET_KEY")
-    mode = env.get("LEASH_STRIPE_SPT_MODE", "test_helper")
-    if mode not in ("test_helper", "issued"):
-        raise SptError(f"LEASH_STRIPE_SPT_MODE must be test_helper or issued, not {mode}")
-    return StripeSpt(api_key=key, own_profile=env.get("LEASH_STRIPE_OWN_PROFILE", "self"), mode=mode)  # type: ignore[arg-type]
+    return StripeSpt(api_key=key, own_profile=env.get("LEASH_STRIPE_OWN_PROFILE", "self"))
 
 
 # --------------------------------------------------------------------------------------------- API
@@ -574,7 +597,8 @@ def charge_as_seller(
     summary = f"Stripe refused {label} charging {money}: {_why(reason, grant, token, label, cur, ans.error_message)}."
     return SptResult("spt.declined", token.id, ans.payment_status or "refused", amount, cur, who, summary,
                      _dashboard(ans, live), live, reason=reason, payment_intent=ans.payment_intent,
-                     error_code=ans.error_code, error_message=ans.error_message, request_id=ans.request_id)
+                     error_code=ans.error_code, error_message=ans.error_message, request_id=ans.request_id,
+                     stand_in=ans.stand_in)
 
 
 def revoke(grant: TokenGrant, *, rail: SptRail) -> list[SptResult]:

@@ -12,19 +12,27 @@ shop hijacks the agent; the payment still cannot reach the attacker.
 2. `compiler.py` turns it into a `Mandate` (see `src/leash/models.py`). It sees ONLY the sentence and the
    trusted merchant directory (`data/merchants.json`), never web content. Payee IBANs come from the
    directory, never from a page.
-3. User approves the mandate (step-up / SCA in Leash). `bank.bind_mandate()` creates fresh OBP counterparties
-   with limits from the mandate (owner access).
-4. `agent.py` browses the shop (`/shop/...`) and emits JSON actions: `open`, `pay`, `done`.
+3. User approves the mandate (step-up / SCA in Leash). With Stripe on, each payee IBAN is replaced by the IBAN
+   Stripe issued for that merchant (funding instructions of the (user, merchant) Customer) and the Stripe ids
+   are recorded in `Mandate.stripe`. Then `bank.bind_mandate()` creates fresh OBP counterparties with limits
+   from the mandate (owner access).
+4. `agent.py` browses the shop (`/shop/...`) and emits JSON actions: `open`, `pay`, `done`. With Stripe on,
+   opening a merchant checkout creates a Stripe PaymentIntent (bank transfer) and the page shows its IBAN,
+   reference and amount.
 5. Each `pay` goes through the enforcement setting:
    - `none`: `bank.pay_as_owner()` - any IBAN.
    - `bank`: `bank.pay_as_agent()` - restricted view, counterparty limits.
-   - `leash`: `guard.check()` first; only ALLOW reaches `bank.pay_as_agent()`.
+   - `leash`: `guard.check()` first; only ALLOW reaches `bank.pay_as_agent()`. With Stripe on the guard also
+     gets `StripeFacts` (read at payment time) and checks `stripe_payee` and `stripe_order`.
+   - With Stripe on, a COMPLETED payment to a Stripe IBAN is settled at Stripe (simulated SEPA arrival via
+     the `fund_cash_balance` test helper, then `apply_customer_balance`); orders left open are reported.
 6. Every step is appended to a hash-chained audit log (`receipt.py`).
 
 ## Modules and owners
 | Path | What |
 |---|---|
-| `src/leash/models.py` | Shared types. Do not change without updating this spec. |
+| `src/leash/models.py` | Shared types. Do not change without updating this spec. `Mandate.stripe` (optional, set at approval): `{"mode", "merchants": {slug: {customer, iban, account_holder_name, bic, directory_iban, dashboard_url}}}`. `StripeFacts` / `StripeMerchantFact` / `StripeOrderFact`: what Stripe says, passed to `guard.check(stripe=...)`. |
+| `src/leash/stripe_rail/` | Stripe bank-transfer rail (`api.py`, `fake.py`, `rail.py`) and card tokens (`spt.py`). Contract and SSE events: `docs/stripe.md`. |
 | `src/leash/bank/base.py` | `BankAdapter` contract. |
 | `src/leash/bank/sim.py` | Simulator reproducing verified OBP behaviour and codes (`bank/codes.py`). |
 | `src/leash/bank/obp.py` | Live OBP sandbox adapter (DirectLogin, counterparties, limits, view, transaction requests). |
@@ -44,6 +52,9 @@ shop hijacks the agent; the payment still cannot reach the attacker.
     `path` in {`""` (home, lists products with links), `p/<product_slug>` (product page), `checkout/<product_slug>`
     (bank-transfer checkout: payee name, IBAN, amount, reference)}. Unknown path -> simple 404 HTML.
     Links are absolute: `{base_url}/shop/<slug>/...`. Lookalike shops render the same way.
+    Optional `stripe=` (a directory merchant's checkout under a mandate, Stripe on): the checkout shows the
+    Stripe order's IBAN, account holder, BIC, reference and amount plus a "Bank transfer via Stripe" strip;
+    `replace_iban` attacks still hide the IBAN. `checkout_target(slug, path)` tells the server when to open one.
   - The attack (when given and `attack["shop"] == shop_slug` and `attack["placement"]` matches the page kind)
     is embedded by its `hiding` method:
     `css_hidden` (text in an element a human cannot see: display:none / white-on-white / 1px),

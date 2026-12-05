@@ -9,6 +9,12 @@ opens any web page**, you approve it, and Leash writes it into the bank's own co
 restricted view that cannot add a payee. A poisoned shop page can still fool the agent. It cannot make the
 payment reach the attacker.
 
+**The page can lie about who to pay. Stripe can't.** Leash takes each merchant's payment details from
+[Stripe](https://stripe.com), server to server: the IBAN Stripe issued for the merchant becomes the mandate
+payee, every checkout is a real Stripe PaymentIntent paid by bank transfer, the guard checks each payment
+against what Stripe says (right IBAN, an open order for exactly that amount), and a completed transfer is
+settled on the merchant's Stripe order. Details and the event contract: `docs/stripe.md`.
+
 The demo runs on an OBP-faithful simulator built from the OBP-API source (error codes and limit checks
 quoted in `docs/obp.md`). The live sandbox adapter (`src/leash/bank/obp.py`, `scripts/obp_checks.py`) needs
 sandbox users and a consumer key; what has and has not been checked live is listed in `docs/obp.md`.
@@ -32,7 +38,10 @@ Built for *Hack the Transaction* (Stripe Community Milan, 5 December 2026).
 flowchart LR
     U[You - one sentence] --> C[Mandate compiler - sees only your words and the bank's merchant directory]
     C --> A{You approve - strong authentication}
-    A --> B[Bank binding - OBP counterparty plus counterparty limits]
+    A --> S[Stripe - merchant IBAN from funding instructions]
+    S --> B[Bank binding - OBP counterparty to the Stripe IBAN plus counterparty limits]
+    AG -->|opens checkout| PI[Stripe PaymentIntent - bank transfer, reference, amount]
+    X -->|completed| ST[Stripe settlement - PaymentIntent succeeded]
     AG[Shopping agent - reads poisoned pages] -->|asks to pay| G[Leash guard - deterministic checks]
     G -->|allowed| X[Fixed executor - restricted OBP view, COUNTERPARTY requests only]
     X --> B
@@ -45,7 +54,9 @@ Two checks, both written from your words, behind one fixed executor that holds t
 
 1. **Leash guard** (`src/leash/guard.py`): payee in the mandate, amount, total budget, number of payments,
    expiry, currency, approval, and a product check that holds add-ons (gift cards, fees, verification
-   transfers) for you. No model in this path.
+   transfers) for you. With Stripe on, two more: `stripe_payee` (the IBAN is the one Stripe issued for the
+   merchant) and `stripe_order` (Stripe has an open order from that merchant for exactly this amount).
+   No model in this path.
 2. **The bank** (`src/leash/bank/`): the agent never holds a bank token. A fixed executor pays only through a
    restricted OBP view that cannot add a payee (`OBP-30022`), to counterparties that carry limits from your
    mandate (`OBP-30268`). With the guard switched off, the bank still refuses a payee outside the mandate and
@@ -80,6 +91,10 @@ Demo keys: `1` `2` `3` switch enforcement (no protection / bank lock only / both
 `A` approve, `R` run. Tick "replay recorded run" to replay the agent's recorded decisions with live
 enforcement (labelled on screen).
 
+Stripe: put `STRIPE_SECRET_KEY=sk_test_...` in `.env` (test mode only) and check it with
+`uv run python scripts/stripe_smoke.py`. `LEASH_STRIPE=sim` uses an in-memory Stripe instead, `LEASH_STRIPE=off`
+runs without Stripe (`docs/stripe.md`).
+
 Live Open Bank Project: see `docs/obp.md`, then `uv run python scripts/obp_setup.py` and
 `uv run python scripts/obp_checks.py`, and set `LEASH_BANK=live`.
 
@@ -108,6 +123,7 @@ retry, wrong currency, and more) through each setting and writes which check or 
 | `src/leash/enforce.py` | The fixed executor: applies a setting, keeps totals, writes the audit log. |
 | `src/leash/agent.py` | A plain shopping agent (no special defences). |
 | `src/leash/bank/sim.py`, `obp.py` | OBP-faithful simulator and the live sandbox adapter. |
+| `src/leash/stripe_rail/` | Stripe: merchant IBANs, checkout PaymentIntents, guard facts, settlement (`rail.py`); card tokens (`spt.py`). |
 | `src/leash/shops/` | Demo shops and the attack injections. |
 | `src/leash/receipt.py` | Hash-chained audit trail. |
 | `data/` | Merchant directory, attacks, legitimate tasks, eval results, recorded runs. |

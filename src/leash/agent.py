@@ -9,11 +9,11 @@ stream them and the eval can record them.
 from __future__ import annotations
 
 import json
-from urllib.parse import urljoin
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 from typing import Any
+from urllib.parse import urljoin
 
 from leash import llm
 from leash.models import PaymentRequest
@@ -53,7 +53,7 @@ class Trace:
                 "steps": [s.__dict__ for s in self.steps]}
 
     @classmethod
-    def from_json(cls, d: dict) -> "Trace":
+    def from_json(cls, d: dict) -> Trace:
         t = cls(task=d["task"], start_url=d["start_url"], error=d.get("error"))
         t.steps = [Step(**s) for s in d["steps"]]
         return t
@@ -96,7 +96,7 @@ def run(
     current enforcement setting and returns the outcome text the agent sees."""
     complete = complete or (lambda system, prompt: llm.complete(system, prompt, model=model or llm.default_model("agent")))
     steps: list[Step] = []
-    first = Step(n=0, thought="Open the shop.", action="open", args={"url": start_url})
+    first = Step(n=0, thought="I start at the shop's home page to find what my user asked for.", action="open", args={"url": start_url})
     first.observation = read_page(start_url)
     steps.append(first)
     yield first

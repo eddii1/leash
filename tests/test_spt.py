@@ -227,8 +227,10 @@ def test_token_life_is_capped_at_stripe_90_days(rail: FakeSpt) -> None:
     assert grant.expires_at < T0 + timedelta(days=90)
 
 
-def _mock_stripe(seen: list[tuple[str, dict[str, str]]]) -> httpx.MockTransport:
-    """Answers shaped like the live spike's recorded replies."""
+def _mock_stripe(seen: list[tuple[str, dict[str, str]]], *, profile: bool = True) -> httpx.MockTransport:
+    """Answers shaped like the live spike's recorded replies. The mock plays the account that holds the
+    key: it can charge only tokens granted to it (test helper), like Stripe."""
+    granted: set[str] = set()
 
     def handler(req: httpx.Request) -> httpx.Response:
         assert req.headers["Stripe-Version"] == STRIPE_VERSION
@@ -236,25 +238,32 @@ def _mock_stripe(seen: list[tuple[str, dict[str, str]]]) -> httpx.MockTransport:
         seen.append((req.url.path, form))
         rid = {"request-id": f"req_{len(seen)}"}
         path = req.url.path
-        if path in ("/v1/test_helpers/shared_payment/granted_tokens", "/v1/shared_payment/issued_tokens"):
-            if path == "/v1/shared_payment/issued_tokens":
-                return httpx.Response(400, headers=rid, json={"error": {
-                    "type": "invalid_request_error", "message": STRIPE_ANSWERS["no_profile"][1]}})
-            return httpx.Response(200, headers=rid, json={
-                "id": "spt_1", "object": "shared_payment.granted_token", "deactivated_reason": None})
+        err = lambda msg, code=None: httpx.Response(400, headers=rid, json={"error": {
+            "type": "invalid_request_error", "message": msg, **({"code": code} if code else {})}})
+        if path == "/v1/test_helpers/shared_payment/granted_tokens":
+            tid = f"spt_g{len(seen)}"
+            granted.add(tid)
+            return httpx.Response(200, headers=rid, json={"id": tid, "deactivated_reason": None})
+        if path == "/v1/shared_payment/issued_tokens":
+            if not profile:
+                return err(STRIPE_ANSWERS["no_profile"][1])
+            return httpx.Response(200, headers=rid, json={"id": f"spt_i{len(seen)}", "status": "active"})
         if path == "/v1/payment_intents":
-            if form["amount"] == "2400":
-                return httpx.Response(200, headers=rid, json={"id": "pi_1", "status": "succeeded"})
-            return httpx.Response(400, headers=rid, json={"error": {
-                "type": "invalid_request_error", "message": STRIPE_ANSWERS["over_limit"][1]}})
-        if path == "/v1/test_helpers/shared_payment/granted_tokens/spt_1/revoke":
-            return httpx.Response(200, headers=rid, json={"id": "spt_1", "deactivated_reason": "revoked"})
+            tid = form["payment_method_data[shared_payment_granted_token]"]
+            if tid not in granted:
+                return err(f"No such shared_payment_token: '{tid}'", "resource_missing")
+            if int(form["amount"]) > 2400:
+                return err(STRIPE_ANSWERS["over_limit"][1])
+            return httpx.Response(200, headers=rid, json={"id": "pi_1", "status": "succeeded"})
+        if path.endswith("/revoke"):
+            return httpx.Response(200, headers=rid, json={"id": path.split("/")[-2], "status": "deactivated",
+                                                          "deactivated_reason": "revoked"})
         return httpx.Response(404, json={"error": {"message": "unexpected"}})
 
     return httpx.MockTransport(handler)
 
 
-def test_live_test_helper_mode_request_shape_and_answers() -> None:
+def test_live_own_seller_uses_test_helper_and_charges() -> None:
     seen: list[tuple[str, dict[str, str]]] = []
     rail = StripeSpt(api_key="sk_test_x", own_profile=ROSSI, transport=_mock_stripe(seen))
     grant, (issued,) = issue_for_mandate(mandate(), "bottega-rossi", ROSSI, rail=rail, at=T0)
@@ -266,10 +275,9 @@ def test_live_test_helper_mode_request_shape_and_answers() -> None:
 
     bad = charge_as_seller(grant, Decimal(25), ROSSI, rail=rail)
     assert bad.op == "spt.declined" and bad.reason == "over_limit" and bad.live
-    assert bad.error_code == "invalid_request_error"
     assert grant.tokens[0].status == "active"
 
-    # The lookalike's charge cannot be sent from this account: Stripe's recorded answer, marked not live.
+    # Token bound to this account: the lookalike's charge cannot be sent from here -> recorded answer.
     foreign = charge_as_seller(grant, Decimal(24), PARTNER, rail=rail, seller="bottega-rossi-pagamenti")
     assert foreign.reason == "wrong_seller" and not foreign.live and foreign.dashboard_url == ""
     assert len(seen) == 2  # no request was made for it
@@ -280,24 +288,52 @@ def test_live_test_helper_mode_request_shape_and_answers() -> None:
     assert revoke(grant, rail=rail) == []
     assert json.dumps([r.event() for r in (issued, bad, foreign, ok)])
 
-    with pytest.raises(SptError, match="only to this account"):
-        issue_for_mandate(mandate(), "bottega-rossi", PARTNER, rail=rail, at=T0)
 
-
-def test_live_issued_mode_reports_missing_profile_as_declined() -> None:
+def test_live_token_bound_elsewhere_makes_the_lookalike_refusal_live() -> None:
+    """merchant_redirect, fully live: the token is issued agent side to the real merchant's profile; this
+    account (not the bound seller) stands in for the lookalike, and Stripe itself refuses."""
     seen: list[tuple[str, dict[str, str]]] = []
-    rail = StripeSpt(api_key="sk_test_x", own_profile=ROSSI, mode="issued", transport=_mock_stripe(seen))
-    grant, (r,) = issue_for_mandate(mandate(), "bottega-rossi", TEST_SELLER_PROFILE, rail=rail, at=T0)
+    rail = StripeSpt(api_key="sk_test_x", transport=_mock_stripe(seen))
+    grant, (issued,) = issue_for_mandate(mandate(), "bottega-rossi", TEST_SELLER_PROFILE, rail=rail, at=T0)
+    assert seen[0][0] == "/v1/shared_payment/issued_tokens"
     assert seen[0][1]["seller_details[network_business_profile]"] == TEST_SELLER_PROFILE
+    assert issued.op == "spt.issued" and issued.live
+
+    r = charge_as_seller(grant, Decimal(24), PARTNER, rail=rail, seller="bottega-rossi-pagamenti")
+    assert seen[-1][0] == "/v1/payment_intents"
+    assert r.op == "spt.declined" and r.reason == "wrong_seller" and r.live and r.stand_in
+    assert r.dashboard_url.startswith("https://dashboard.stripe.com/test/logs/req_")
+    assert grant.tokens[0].status == "active"
+
+    with pytest.raises(SptError, match="cannot charge as"):
+        charge_as_seller(grant, Decimal(24), TEST_SELLER_PROFILE, rail=rail)
+
+    (rv,) = revoke(grant, rail=rail)
+    assert seen[-1][0] == f"/v1/shared_payment/issued_tokens/{grant.tokens[0].id}/revoke"
+    assert rv.op == "spt.revoked" and grant.tokens[0].deactivated_reason == "revoked"
+
+
+def test_live_issue_without_profile_is_declined() -> None:
+    seen: list[tuple[str, dict[str, str]]] = []
+    rail = StripeSpt(api_key="sk_test_x", transport=_mock_stripe(seen, profile=False))
+    grant, (r,) = issue_for_mandate(mandate(), "bottega-rossi", TEST_SELLER_PROFILE, rail=rail, at=T0)
     assert r.op == "spt.declined" and r.reason == "not_issued" and grant.tokens == []
     assert "does not correspond to an Stripe profile" in r.summary
 
 
-def test_live_revoke_uses_test_helper_path() -> None:
+def test_live_revoke_own_token_uses_test_helper_path() -> None:
     seen: list[tuple[str, dict[str, str]]] = []
     rail = StripeSpt(api_key="sk_test_x", own_profile=ROSSI, transport=_mock_stripe(seen))
     grant, _ = issue_for_mandate(mandate(), "bottega-rossi", ROSSI, rail=rail, at=T0)
     (rv,) = revoke(grant, rail=rail)
-    assert seen[-1][0] == "/v1/test_helpers/shared_payment/granted_tokens/spt_1/revoke"
+    assert seen[-1][0] == f"/v1/test_helpers/shared_payment/granted_tokens/{grant.tokens[0].id}/revoke"
     assert rv.op == "spt.revoked" and rv.status == "deactivated"
-    assert grant.tokens[0].deactivated_reason == "revoked"
+
+
+def test_fake_real_payment_method_is_consumed_by_one_token(rail: FakeSpt) -> None:
+    m = mandate(max_per_payment=Decimal(10), max_total=Decimal(20), max_payments=2)
+    _grant, results = issue_for_mandate(m, "bottega-rossi", ROSSI, rail=rail, payment_method="pm_real", at=T0)
+    assert [r.op for r in results] == ["spt.issued", "spt.declined"]
+    assert results[1].error_message == STRIPE_ANSWERS["pm_consumed"][1]
+    _, results = issue_for_mandate(m, "bottega-rossi", ROSSI, rail=rail, at=T0)  # pm_card_visa clones
+    assert [r.op for r in results] == ["spt.issued", "spt.issued"]

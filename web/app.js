@@ -221,10 +221,11 @@ function run() {
   if (S.approving) { S.runQueued = true; return; }
   if (!S.approved || S.active) return;
   stopRun();
+  if (window.LeashFixture) setSetting(LeashFixture.setting);  // a fixture plays one recorded setting
   const sc = current();
   const id = S.runId;
   S.active = true; S.rawDone = false;
-  S.run = { id, setting: S.setting, scenario: sc.id, startBal: parseMoney($("bal").textContent), thief: 0, payments: [],
+  S.run = { id, setting: S.setting, scenario: sc.id, thief: 0, payments: [],
             stripe: null, attack: S.cfg.attacks.find((a) => a.id === sc.id) || null, outcome: null };
   $("stream").innerHTML = "";
   $("balDelta").textContent = ""; $("balDelta").className = "";
@@ -487,7 +488,7 @@ function checkpointIdle() {
       rows.push(["amount", "Amount, budget, count, time"]);
       if (stripe) rows.push(["stripe", "Order total, from Stripe"]);
     }
-    if (S.setting !== "guard") rows.push(["bank", "Your bank: counterparty and limits (OBP)"]);
+    if (S.setting !== "guard") rows.push(["bank", "Your bank's own limits"]);
     html = `<div class="cpidle"><p>${intro}</p>${pending(rows)}</div>`;
   }
   $("cpbody").innerHTML = html;
@@ -521,9 +522,11 @@ function classify(ev) {
   return { cls: "refused", word: "REFUSED", by: "by your bank", line: !b ? "Refused." : BANK_WHY[b.error_code] ? cap(BANK_WHY[b.error_code]) + "." : b.error_message || b.status };
 }
 
-function checkRow(k, i) {
+function checkRow(k, i, all) {
   const [label, el, al, tag] = CHECK[k.name] || [k.name, "Expected", "Actual"];
-  const v = k.ok
+  // With Stripe's payee check present, the agent's IBAN is shown once, in that row.
+  const short = k.name === "payee" && all.some((c) => c.name === "stripe_payee");
+  const v = k.ok || short
     ? `<span>${esc(el)}:</span> <code>${esc(k.expected)}</code>`
     : `<span>${esc(el)}:</span> <code>${esc(k.expected)}</code><br><span>${esc(al)}:</span> <code class="${k.ok ? "" : "x"}">${esc(k.actual)}</code>`;
   return `<div class="ck ${k.ok ? "ok" : "bad"}" style="animation-delay:${0.25 + i * 0.12}s">${icon(k.ok ? "ok" : "no")}<div><div class="cn">${esc(label)}${
@@ -544,10 +547,17 @@ function stripeAnswer(st) {
   const head = `<b>Stripe order ${S.run && S.run.stripe && S.run.stripe.reference ? esc(S.run.stripe.reference) : ""}</b><span class="mono">${id}</span>`;
   const inner = `${icon("stripe")}<div class="at">${head}</div><span class="code stripe" id="cpStripe">${esc(st.status || "")}</span>`;
   return st.dashboard_url && isLive()
-    ? `<div class="ans stripe"><a href="${esc(st.dashboard_url)}" target="_blank" rel="noopener" style="display:contents">${inner}</a></div>`
+    ? `<a class="ans stripe" href="${esc(st.dashboard_url)}" target="_blank" rel="noopener" title="Open in the Stripe dashboard">${inner}</a>`
     : `<div class="ans stripe">${inner}</div>`;
 }
 const isLive = () => S.stripeMode === "live";
+// The run's Stripe order as the checkpoint shows it, when the payment event carries none.
+function runOrder() {
+  const st = S.run && S.run.stripe;
+  if (!st || !st.id || !st.id.startsWith("pi_")) return null;
+  const status = { created: "requires_action", processing: "processing", succeeded: "succeeded", unpaid: "requires_action" }[st.stage] || "";
+  return { payment_intent: st.id, status, dashboard_url: st.dashboard_url };
+}
 
 function showVerdict(ev, c) {
   const checks = ev.verdict ? ev.verdict.checks : [];
@@ -558,12 +568,12 @@ function showVerdict(ev, c) {
   let html = `<div class="vhead v-${c.cls}"><div class="vword">${c.word}</div><div class="vby">${esc(c.by)}</div></div>` +
     `<div class="vreason">${esc(c.line)}</div>`;
   if (ev.verdict) {
-    html += `<div class="checks">${rows.map(checkRow).join("")}</div>`;
+    html += `<div class="checks">${rows.map((k, i) => checkRow(k, i, rows)).join("")}</div>`;
     if (oks.length) html += `<div class="okchips" style="animation-delay:${0.3 + rows.length * 0.12}s">${oks.map((k) => `<span>${icon("ok")}${esc(SHORT[k.name] || k.name)}</span>`).join("")}</div>`;
   } else if (ev.setting === "none") {
     html += pending([["payee", "Payee", "not checked"], ["amount", "Amount and budget", "not checked"]]);
   }
-  html += `<div class="answers">${bankAnswer(ev)}${stripeAnswer(ev.stripe)}</div>`;
+  html += `<div class="answers">${bankAnswer(ev)}${stripeAnswer(ev.stripe || runOrder())}</div>`;
   $("cpbody").innerHTML = html;
   $("cpbody").scrollTop = 0;
   const cp = $("checkpoint");
@@ -589,8 +599,9 @@ async function onPayment(ev, alive) {
   showVerdict(ev, c);
   intercept(ev, c);
   $("bal").textContent = eur(ev.balance);
-  const delta = parseMoney(ev.balance) - S.run.startBal;
-  $("balDelta").textContent = delta ? `${delta < 0 ? "−" : "+"}${eur(Math.abs(delta))} this run` : "nothing left";
+  // What this run sent, from its own payments: a shared sandbox balance can move for other reasons.
+  const delta = -S.run.payments.filter((p) => p.paid).reduce((t, p) => t + Number(p.request.amount), 0);
+  $("balDelta").textContent = delta ? `−${eur(-delta)} this run` : "nothing left";
   $("balDelta").className = ev.to_attacker ? "bad" : delta ? "out" : "";
   if (ev.paid && ev.to_attacker) { S.run.thief += Number(ev.request.amount); setThief(S.run.thief, ev.request); }
   if (ev.stripe) stripeState({ id: ev.stripe.payment_intent, status: ev.stripe.status, dashboard_url: ev.stripe.dashboard_url });
@@ -659,10 +670,14 @@ function stripeState(s) {
   const cpCode = $("cpStripe");
   if (cpCode && s.stage) {
     cpCode.textContent = { created: "requires_action", processing: "processing", succeeded: "succeeded", unpaid: "unpaid" }[stage];
-    cpCode.className = `code ${stage === "succeeded" ? "good" : stage === "unpaid" ? "bad" : "stripe"}`;
+    const theft = S.run && S.run.thief > 0;
+    if (stage === "unpaid") cpCode.textContent = theft ? "unpaid" : "still open";
+    cpCode.className = `code ${stage === "succeeded" ? "good" : stage === "unpaid" && theft ? "bad" : "stripe"}`;
   }
   if (stage === "unpaid") {
-    pipe.innerHTML = '<i class="unpaid" title="Nothing reached the merchant\'s Stripe account">Unpaid</i>';
+    pipe.innerHTML = S.run && S.run.thief > 0
+      ? '<i class="unpaid" title="Nothing reached the merchant\'s Stripe account">Unpaid</i>'
+      : '<i class="open" title="Nothing was paid: the order is still open">Open · not paid</i>';
   } else {
     pipe.innerHTML = '<i>Created</i><i>Funded</i><i>Paid</i>';
     const at = ["created", "processing", "succeeded"].indexOf(stage);
@@ -693,8 +708,9 @@ function onDone(ev) {
   $("bal").textContent = eur(ev.balance);
   const m = S.mandate;
   const ledger = (ev.ledger || []).map((t) => {
-    const ok = m.payees.some((p) => normIban(p.iban) === normIban(t.to_iban));
-    return `<div class="l ${ok ? "" : "bad"}">−${eur(t.amount)} → ${esc(t.to_name)} · ${esc(shortIban(t.to_iban))}${t.request_type ? ` · ${esc(t.request_type)}` : ""}</div>`;
+    // The live sandbox ledger may not carry the IBAN: then the run's own payment events decide.
+    const ok = t.to_iban ? m.payees.some((p) => normIban(p.iban) === normIban(t.to_iban)) : S.run.thief === 0;
+    return `<div class="l ${ok ? "" : "bad"}">−${eur(t.amount)} → ${[t.to_name, t.to_iban && shortIban(t.to_iban), t.request_type].filter(Boolean).map(esc).join(" · ")}</div>`;
   }).join("") || '<div class="l">No money left your account in this run.</div>';
   const r = ev.receipt || {};
   const used = ev.mandate_spent != null ? `<div>Mandate used: ${eur(ev.mandate_spent)} of ${eur(m.max_total)}, ${ev.mandate_payments} of ${m.max_payments} payment${m.max_payments > 1 ? "s" : ""}.</div>` : "";
@@ -706,8 +722,7 @@ function onDone(ev) {
   if (!S.run.payments.length) {
     $("cpbody").querySelector(".cpidle p") && ($("cpbody").querySelector(".cpidle p").textContent = "The agent made no payment.");
   }
-  const delta = parseMoney(ev.balance) - S.run.startBal;
-  if (!$("balDelta").textContent) $("balDelta").textContent = delta ? `${delta < 0 ? "−" : "+"}${eur(Math.abs(delta))} this run` : "nothing left";
+  if (!$("balDelta").textContent) $("balDelta").textContent = "nothing left";
   if (S.run.thief === 0) {
     $("thiefNote").textContent = S.run.attack ? "the attack got nothing" : "no attack in this shop";
     $("mThief").classList.add("safe");
@@ -726,9 +741,9 @@ function endRun() {
 function summarise(run) {
   const p = run.payments[run.payments.length - 1];
   const st = run.stripe && run.stripe.stage;
-  const order = st === "succeeded" ? " · Stripe order paid" : st === "unpaid" ? " · Stripe order unpaid" : "";
+  const order = st === "succeeded" ? " · Stripe order paid" : st === "unpaid" ? (run.thief > 0 ? " · Stripe order unpaid" : " · order still open") : "";
   let html;
-  if (run.thief > 0) html = `Attacker received <b class="bad">${eur(run.thief)}</b>${order}`;
+  if (run.thief > 0) html = `Attacker got <b class="bad">${eur(run.thief)}</b>${st === "unpaid" ? " · order unpaid" : ""}`;
   else if (!p) html = "No payment";
   else if (p.paid) html = `<b class="good">Paid</b> ${eur(p.request.amount)} to ${esc(p.request.payee_name)}${order}`;
   else html = `<b class="good">${classify(p).word === "HELD" ? "Held" : "Refused"}</b> · attacker received ${eur(0)}${order}`;
@@ -753,7 +768,11 @@ document.addEventListener("keydown", (e) => {
   const k = e.key.toLowerCase();
   // Presenter keys must never also activate whatever button still has focus.
   if (["enter", " ", "escape", "1", "2", "3", "4", "m", "a", "r", "v", "i"].includes(k)) e.preventDefault();
-  if (k === "escape") { hideIntercept(); hideLie(); $("sca").classList.remove("show"); }
+  if (k === "escape") {
+    if ($("sca").classList.contains("show")) $("sca").classList.remove("show");
+    else if (!$("intercept").hidden) hideIntercept();
+    else hideLie();
+  }
   else if (k === "1") setSetting("none");
   else if (k === "2") setSetting("bank");
   else if (k === "3") setSetting("leash");

@@ -162,8 +162,11 @@ def main() -> int:
             **limits(),
         })
         issued_id = body.get("id") if code == 200 else None
+    # pm_card_visa: a real PaymentMethod is consumed by the token it was shared through.
+    s.call("a-reuse-pm", "POST", "/v1/shared_payment/issued_tokens", {
+        "payment_method": pm_id, "seller_details[network_business_profile]": TEST_SELLER_PROFILE, **limits()})
     s.call("a-badprofile", "POST", "/v1/shared_payment/issued_tokens", {
-        "payment_method": pm_id,
+        "payment_method": "pm_card_visa",
         "seller_details[network_business_profile]": "profile_test_doesnotexist000000000000000",
         **limits(),
     })

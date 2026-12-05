@@ -19,7 +19,7 @@ from leash.models import Mandate, Payee, PaymentRequest, now
 from leash.receipt import AuditLog
 from leash.shops import agent_view, render
 from leash.stripe_rail.api import StripeClient, StripeError, form_encode
-from leash.stripe_rail.fake import FakeStripe, unflatten
+from leash.stripe_rail.fake import unflatten
 from leash.stripe_rail.rail import StripeRun, make_rail, stripe_mode
 
 ROSSI = registry.by_slug("bottega-rossi")
@@ -183,7 +183,7 @@ def test_guard_refuses_an_iban_swap_with_stripe_as_the_truth(rail, bound):
 
 
 def test_guard_refuses_an_over_amount_to_the_real_merchant(rail, bound):
-    _, m, page_iban = bound
+    _, m, _ = bound
     run, _, page = _open(rail, m)
     v = guard.check(_pay(page["iban"], amount="29.00", item="Lamy Safari + gift card"), m, stripe=run.facts())
     assert v.kind == "REFUSE"

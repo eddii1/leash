@@ -13,8 +13,8 @@ from __future__ import annotations
 
 import re
 from datetime import datetime
-from zoneinfo import ZoneInfo
 from decimal import Decimal
+from zoneinfo import ZoneInfo
 
 from leash.models import Check, Mandate, PaymentRequest, StripeFacts, StripeMerchantFact, Verdict, VerdictKind, now
 
