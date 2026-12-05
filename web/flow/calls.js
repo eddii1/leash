@@ -13,8 +13,8 @@ window.LeashCalls = (() => {
     if (c.card) return c.card;
     const s = `${c.step || ""} ${c.path || ""}`.toLowerCase();
     if (/merchant[_ ]record|record/.test(s)) return "record";
-    if (/history|payment_intents/.test(s)) return "hist";
-    if (/customer|funding|bank_account|payment_method|cash_balance|lookup/.test(s)) return "stripe";
+    if (/history|past payment|payment_intents/.test(s)) return "hist";
+    if (/customer|funding|iban|bank account|bank_account|payment_method|cash_balance|lookup/.test(s)) return "stripe";
     return "record";
   }
 
@@ -66,7 +66,10 @@ window.LeashCalls = (() => {
   }
 
   // hl: keys to mark (the fields a production check compares), matched on the last path segment.
-  const lastKey = (f) => String(f || "").split(/[.\[\]]/).filter((x) => x && !/^\d+$/.test(x)).pop();
+  // A check's `field` can name several paths in prose ("charges_enabled, requirements.disabled_reason"): every
+  // identifier's last segment is a key to mark; words that are not keys in the JSON simply never match.
+  const fieldKeys = (f) => (String(f || "").match(/[A-Za-z_][\w]*(?:\[\])?(?:\.[A-Za-z_][\w]*(?:\[\])?)*/g) || [])
+    .map((t) => t.replace(/\[\]/g, "").split(".").pop());
   function jsonHtml(v, hl = new Set()) {
     const out = [];
     const scalar = (x) => typeof x === "string" ? `<span class="js">"${esc(x)}"</span>` : typeof x === "number" ? `<span class="jn">${x}</span>`
@@ -91,7 +94,8 @@ window.LeashCalls = (() => {
 
   function line(c, i) {
     const ok = c.status == null || c.status < 400;
-    const meta = [c.status, c.ms != null ? `${Math.round(c.ms)} ms` : null].filter((x) => x != null).join(" · ");
+    // the simulator answers in-process, so its timings round to 0: say "<1 ms" rather than a suspicious 0
+    const meta = [c.status, c.ms != null ? (c.ms < 1 ? "<1 ms" : `${Math.round(c.ms)} ms`) : null].filter((x) => x != null).join(" · ");
     return `<div class="scl" data-i="${i}" title="${esc(c.step || "")}">
       <span class="smeth m-${esc(String(c.method || "get").toLowerCase())}">${esc(c.method || "GET")}</span>
       <span class="spath">${esc(c.path || "")}</span>
@@ -114,13 +118,15 @@ window.LeashCalls = (() => {
       .catch(() => null);
     return prodP;
   }
+  const lowerFirst = (t) => (t && /^[A-Z][a-z]/.test(t) ? t[0].toLowerCase() + t.slice(1) : t || "");
   const acct = (c) => (c.headers || {})["Stripe-Account"];
-  function prodLine(c, i) {
+  // In the strip the header chip only says that the call runs on the shop's account; the drawer shows the account id.
+  function prodLine(c, i, full = false) {
     return `<div class="scl prod" data-i="${i}" title="${esc(c.step || "")}">
       <span class="smeth m-${esc(String(c.method || "get").toLowerCase())}">${esc(c.method || "GET")}</span>
       <span class="spath">${esc(c.path || "")}</span>
       <span class="sres">${esc(c.step || "")}</span>
-      <span class="sacct">${acct(c) ? `Stripe-Account <b>${esc(acct(c))}</b>` : "platform"}</span>
+      <span class="sacct${acct(c) ? "" : " plat"}" title="${esc(acct(c) ? `Stripe-Account: ${acct(c)}` : "Leash's platform account")}">${acct(c) ? `Stripe-Account${full ? ` <b>${esc(acct(c))}</b>` : ""}` : "platform"}</span>
     </div>`;
   }
   const checksOf = (p) => (p.checks_summary && p.checks_summary.length ? p.checks_summary
@@ -144,7 +150,7 @@ window.LeashCalls = (() => {
         <div class="shead">${icon("stripe", "logo")}<span>How it runs in production</span>${toggle(view, prod)}${expand}</div>
         <div class="sdesign">Production design. Not run in this demo.${prod.stub ? " (draft)" : ""}</div>
         <div class="sprod">
-          <div class="slines">${cs.slice(0, STRIP_MAX).map(prodLine).join("")}${cs.length > STRIP_MAX ? `<div class="smore"><button class="link" data-calls-expand>+${cs.length - STRIP_MAX} more</button></div>` : ""}</div>
+          <div class="slines">${cs.slice(0, STRIP_MAX).map((c, i) => prodLine(c, i)).join("")}${cs.length > STRIP_MAX ? `<div class="smore"><button class="link" data-calls-expand>+${cs.length - STRIP_MAX} more</button></div>` : ""}</div>
           <div class="schecks"><div class="sck-h">Checks Leash runs</div>
             ${ks.slice(0, STRIP_MAX).map((k) => `<div class="sck">${icon("ok")}<b>${esc(k.name)}</b><span>${esc(k.plain || "")}</span></div>`).join("")}
             ${ks.length > STRIP_MAX ? `<div class="smore"><button class="link" data-calls-expand>+${ks.length - STRIP_MAX} more</button></div>` : ""}</div>
@@ -164,22 +170,22 @@ window.LeashCalls = (() => {
   function prodList(prod) {
     const cs = prod.calls || [];
     return `<div class="sdesign big">Production design. Not run in this demo.${prod.stub ? " (draft until the reviewed version lands)" : ""}</div>
-      ${prod.note ? `<p class="note">${esc(prod.note)}</p>` : ""}
+      ${prod.note && !/^Production design\. Not run in this demo\.?$/.test(prod.note.trim()) ? `<p class="note">${esc(prod.note)}</p>` : ""}
       <div class="scallist">
       <div class="label">The calls${cs.length ? ` · ${cs.length}` : ""}</div>
       ${cs.map((c, i) => {
-        const hl = new Set((c.checks || []).map((k) => lastKey(k.field)).filter(Boolean));
+        const hl = new Set((c.checks || []).flatMap((k) => fieldKeys(k.field)));
         const hasParams = c.params && Object.keys(c.params).length;
         return `
         <details class="scall"${i ? "" : " open"}>
-          <summary>${prodLine(c, i)}</summary>
+          <summary>${prodLine(c, i, true)}</summary>
           <div class="scode">
             ${c.step ? `<div class="sstep">${esc(c.step)}</div>` : ""}
             ${acct(c) ? `<div class="shdr"><span class="jk">Stripe-Account</span>: <span class="js">${esc(acct(c))}</span></div>` : ""}
             <div class="spart">Request${hasParams ? "" : " · no parameters"}</div>
             ${hasParams ? `<pre class="json">${jsonHtml(trim(c.params), hl)}</pre>` : ""}
             ${c.response_example != null ? `<div class="spart">Example response</div><pre class="json">${jsonHtml(trim(c.response_example), hl)}</pre>` : ""}
-            ${(c.checks || []).map((k) => `<div class="scheck">${icon("ok")}<span><b>${esc(k.name)}</b>: <code>${esc(k.field)}</code> against ${esc(k.compare_to)}. Stops ${esc(k.stops)}.</span></div>`).join("")}
+            ${(c.checks || []).map((k) => `<div class="scheck">${icon("ok")}<span><b>${esc(k.name)}</b>: <code>${esc(k.field)}</code> against ${esc(k.compare_to)}. Stops ${esc(lowerFirst(k.stops))}.</span></div>`).join("")}
             ${c.doc_url ? `<a class="sopen" href="${esc(c.doc_url)}" target="_blank" rel="noopener">Stripe docs ${icon("ext")}</a>` : ""}
           </div>
         </details>`;

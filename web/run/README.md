@@ -46,12 +46,15 @@ bank's (or Stripe's) own answer. The full verdict card opens only on demand: I, 
 
 Nothing about the lie shows during the run: no lie card, no highlight or dot on "What the agent reads". After
 the run, "Find out how the agent was fooled" (F) starts the investigator. With `investigate_url` on the
-`payment` or `done` event it streams that EventSource (`start`, `step {thought, tool, args, result_summary}`,
-`finding {technique, label, explanation, evidence: {hidden_text, hidden_line, hidden_snippet, hiding_snippet,
-hiding_line}, attacker_iban, confidence}`, `done`, `error`). Without it (today, the hosted copy, fixtures)
-the same steps run in the browser on the page sources the agent read: it searches for the attacker's IBAN or
-shop, follows a lookalike shop back to the page that sent the agent there, and classifies what hides the hit.
-Only on an error does it fall back to the test case's recorded injection.
+`done` event it streams that EventSource (`leash.investigate`: `start {engine, model}`, `step {thought, tool,
+args, result_summary}`, `finding {thought, finding: {technique, label, explanation, page, evidence:
+{hidden_text, hidden_line, hidden_snippet, hiding_snippet, hiding_line}, attacker_iban, confidence, engine}}`,
+`done`, `error`). The header names the model ("claude-..., live" or "recorded"); engine "rules" shows
+"Leash investigator (offline rules)". Without the URL (the hosted copy, fixtures) a rules-based reader runs in
+the browser on the page sources the agent read, labelled "(offline rules)": it searches for the attacker's
+IBAN or shop, follows a lookalike shop back to the page that sent the agent there, and classifies what hides
+the hit. Confidence is shown only when a model gives it. Only on an error, or a finding without evidence,
+does it fall back to the test case's recorded injection.
 
 The finding drives the lie card, the highlight in "What the agent reads", the source view (L: red = the hidden
 text, amber = what hides it) and "Reveal on the page" (H), which undoes the hiding inside the shop iframe.

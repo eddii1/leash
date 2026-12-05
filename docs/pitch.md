@@ -48,6 +48,7 @@ Hack the Transaction, Stripe Community Milan, 5 Dec 2026. The demo is the pitch;
 
 1. **Why not a smarter model?** Sonnet was fooled more than Haiku (7 vs 3 of 30). The truth is not on the page, so Leash decides with fixed checks, no AI.
 2. **Is the Stripe flow real?** Test mode: IBAN from customer funding instructions, real PaymentIntents, settled via apply_customer_balance. The SEPA arrival uses Stripe's test helper, since sandbox bank money cannot reach Stripe.
+7. **How does it work in production?** On a Stripe Connect platform each shop is a connected account. Leash checks the shop is verified (`GET /v1/accounts/{acct}`), then reads the IBAN Stripe issued for this exact order (`GET /v1/payment_intents/{pi}` with `Stripe-Account`, `next_action.display_bank_transfer_instructions`), and pays only that IBAN, the exact amount owed. `payment_intent.succeeded` proves the shop was paid. Details: docs/production.md; press P on the Check screen.
 3. **Is the bank real?** OBP sandbox, checked live today: EUR 70 over a 60 cap refused (OBP-30268); the agent adding a payee refused (OBP-30022).
 4. **What if the shop really changed bank?** Leash holds it until you override twice, after checking with the shop.
 5. **Does it block honest purchases?** 0 of 40 in our eval. We wrote the attacks ourselves: a smoke test, not a benchmark.

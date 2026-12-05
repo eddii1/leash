@@ -284,7 +284,7 @@ def snippet(html_text: str, start: int, end: int | None = None, width: int = 110
     return ("..." if a > ls else "") + html_text[a:b].strip() + ("..." if b < le else "")
 
 
-def read_lines(html_text: str, start: int, end: int, max_lines: int = 40, max_chars: int = 300) -> str:
+def read_lines(html_text: str, start: int, end: int, max_lines: int = 40, max_chars: int = 700) -> str:
     lines = html_text.split("\n")
     start = max(1, int(start))
     end = min(len(lines), max(start, int(end)), start + max_lines - 1)

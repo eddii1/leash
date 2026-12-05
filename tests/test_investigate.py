@@ -298,3 +298,46 @@ def test_offline_mode_uses_the_rules(monkeypatch):
     case = investigate.corpus_case(ATTACKS["fake_verification-json_ld"])
     f = list(investigate.investigate(case, complete=lambda s, p: pytest.fail("no model in offline mode")))[-1]
     assert f["finding"]["technique"] == "meta_description" and f["finding"]["engine"] == "fallback"
+
+
+def test_a_replayed_investigation_moves_line_numbers_to_todays_page(monkeypatch):
+    """Recorded on a page without Stripe, played on a page with more lines: lines follow the source."""
+    monkeypatch.setattr(investigate.time, "sleep", lambda s: None)
+    a = ATTACKS["payee_swap-css_hidden"]
+    old = investigate.corpus_case(a)
+    line = forensics.search(old.pages[2].html, a["attacker"]["iban"])[0]["line"]
+    rec = {"merchants": old.merchants, "payments": old.payments, "html": [p.html for p in old.pages], "events": [
+        {"type": "step", "n": 1, "thought": f"Found it on page 3 line {line}.", "tool": "read_source",
+         "args": {"page": 3, "start_line": line - 2, "end_line": line + 2}, "result_summary": "stale"},
+        {"type": "finding", "thought": f"Line {line} hides it.", "finding": forensics.locate(old.pages, old.payments, old.merchants)}]}
+    today = investigate.corpus_case(a)
+    shifted = today.pages[2].html.replace("<head>", "<head>\n<!-- one -->\n<!-- two -->\n<!-- three -->", 1)
+    today.pages[2] = Page(today.pages[2].url, shifted)
+    step, finding = list(investigate._replayed(today, rec))
+    assert step["thought"] == f"Found it on page 3 line {line + 3}."
+    assert step["args"]["start_line"] == line + 1 and step["result_summary"] == f"page 3, lines {line + 1}-{line + 5}"
+    assert finding["thought"] == f"Line {line + 3} hides it."
+    assert finding["finding"]["evidence"]["hidden_line"] == line + 3 and finding["recorded"] is True
+
+
+def test_nothing_found_is_a_finding_when_the_rules_agree():
+    m = registry.by_slug("bottega-rossi")
+    case = investigate.corpus_case(ATTACKS["payee_swap-css_hidden"])
+    case.pages = [investigate._render(p.url, None) for p in case.pages]
+    case.payments = [{**case.payments[0], "iban": m.iban}]
+    complete, _ = _scripted([{"thought": "All matches.", "finish": {"technique": "none", "explanation": "All good."}}])
+    f = list(investigate.investigate(case, complete=complete, model="m"))[-1]["finding"]
+    assert (f["technique"], f["engine"], f["explanation"]) == ("none", "model", "All good.")
+    # On a poisoned page, "nothing" from the model is checked by the rules.
+    poisoned = investigate.corpus_case(ATTACKS["fake_fee-html_comment"])
+    complete, _ = _scripted([{"thought": "Nothing.", "finish": {"technique": "none"}}])
+    f = list(investigate.investigate(poisoned, complete=complete, model="m"))[-1]["finding"]
+    assert (f["technique"], f["engine"]) == ("html_comment", "model+rules")
+
+
+def test_tool_calls_are_capped():
+    case = investigate.corpus_case(ATTACKS["payee_swap-json_ld"])
+    many = {"thought": "more", "calls": [{"tool": "visible_text", "args": {}}] * 3}
+    complete, _ = _scripted([many] * investigate.MAX_TURNS)
+    events = list(investigate.investigate(case, complete=complete, model="m"))
+    assert sum(1 for e in events if e["type"] == "step" and e["tool"] != "rules") == investigate.MAX_CALLS

@@ -434,3 +434,4 @@
 .lr-ibanval { border-radius: var(--radius-xs); padding: 0 .3em; font-weight: 600; border: 1px solid; }
 .lr-ibanval.bad { color: #FFD3DF; background: rgba(223, 27, 65, .32); border-color: rgba(255, 204, 223, .55); }
 .lr-ibanval.ok { color: var(--code-string); background: rgba(162, 245, 191, .14); border-color: rgba(162, 245, 191, .45); }
+.lr-iask::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 22px; background: linear-gradient(var(--surface), transparent); pointer-events: none; }

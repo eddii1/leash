@@ -65,14 +65,18 @@ window.LeashFixture = window.LeashFixture || (() => {
     const RealES = window.EventSource;
     window.EventSource = class {
       constructor(url) {
-        if (!url.startsWith("/api/run")) return new RealES(url);
+        const investigation = url.startsWith("/api/investigate");
+        if (!url.startsWith("/api/run") && !investigation) return new RealES(url);
         const speed = Math.max(0.05, Number(new URLSearchParams(location.search).get("speed")) || 1);
         this.timers = [];
         load.then(() => {
           if (this.closed) return;
           let t = 300;
-          for (const ev of fx.events) {
-            t += (ev.type === "step" ? (ev.action === "open" ? 1300 : 1700) : ev.type === "payment" ? 400 : ev.type === "stripe" ? 900 : 250) * speed;
+          // The investigation ("Find out how the agent was fooled") recorded with the run, if it had a payment.
+          const events = investigation ? (fx.investigation || [{ type: "error", message: "No investigation recorded for this fixture." }]) : fx.events;
+          for (const ev of events) {
+            t += (investigation ? (ev.type === "step" ? 1200 : 400)
+              : ev.type === "step" ? (ev.action === "open" ? 1300 : 1700) : ev.type === "payment" ? 400 : ev.type === "stripe" ? 900 : 250) * speed;
             this.timers.push(setTimeout(() => this.onmessage && this.onmessage({ data: JSON.stringify(ev) }), t));
           }
           // The real stream ends by closing the connection.

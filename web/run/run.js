@@ -649,8 +649,10 @@ window.LeashRun = (() => {
     if (live) {
       const es = new EventSource(s.run.invUrl);
       inv.es = es;
-      es.onmessage = (m) => feed(JSON.parse(m.data));
-      es.onerror = () => { es.close(); if (inv.status === "running") feed({ type: "error", message: "The investigator stopped before a finding." }); };
+      // The stream closing after its last event also fires onerror: only an early close is an error.
+      let over = false;
+      es.onmessage = (m) => { const ev = JSON.parse(m.data); if (ev.type === "done" || ev.type === "error") { over = true; es.close(); } feed(ev); };
+      es.onerror = () => { es.close(); if (!over) { over = true; feed({ type: "error", message: "The investigator stopped before a finding." }); } };
     } else {
       localInvestigation(s, feed).catch((e) => feed({ type: "error", message: String(e && e.message || e) }));
     }
@@ -660,7 +662,14 @@ window.LeashRun = (() => {
   async function onInv(s, ev) {
     const inv = s.inv, steps = inv.box.querySelector(".lr-invsteps");
     if (ev.type === "start") {
-      if (inv.live) inv.box.querySelector(".lr-invwho").textContent = `${ev.model || "AI"}, live · not told how the page cheats`;
+      // Server: engine "model" (live), "recording" (a recorded model run) or "rules" (no model configured).
+      if (inv.live) {
+        const rules = ev.engine === "rules" || !ev.model;
+        inv.engine = rules ? "rules" : ev.engine;
+        inv.box.querySelector(".lr-invhead b").textContent = `Leash investigator${rules ? " (offline rules)" : ""}`;
+        inv.box.querySelector(".lr-invwho").textContent = rules ? "rules-based reader, not an AI · not told how the page cheats"
+          : `${ev.model}, ${ev.engine === "recording" ? "recorded" : "live"} · not told how the page cheats`;
+      }
     } else if (ev.type === "step") {
       const d = document.createElement("div");
       d.className = "lr-istep";
@@ -670,8 +679,15 @@ window.LeashRun = (() => {
       scrollStream();
       await sleep(120);
     } else if (ev.type === "finding") {
-      await onFinding(s, ev, false);
+      if (inv.status !== "running") return;
+      if (ev.thought) { const d = document.createElement("div"); d.className = "lr-istep"; d.innerHTML = `<p>${esc(ev.thought)}</p>`; steps.append(d); }
+      const f = ev.finding || ev;
+      if (!f.evidence || !f.evidence.hidden_text) {
+        const fb = await recordedFinding(s);
+        if (fb) await onFinding(s, fb, true); else { steps.insertAdjacentHTML("beforeend", `<div class="lr-istep err"><p>${esc(f.explanation || "No hidden instruction found in the pages.")}</p></div>`); endInv(s, "error"); }
+      } else await onFinding(s, f, false);
     } else if (ev.type === "error") {
+      if (inv.status !== "running") return;
       const d = document.createElement("div");
       d.className = "lr-istep err";
       d.innerHTML = `<p>${esc(ev.message || "The investigator failed.")} Showing what the test case recorded instead.</p>`;
@@ -691,7 +707,7 @@ window.LeashRun = (() => {
     const card = document.createElement("div");
     card.className = "lr-ifind";
     const snip = ev.hidden_snippet || ev.hidden_text || "";
-    card.innerHTML = `<div class="lr-ifh">${SVG.no}<b>${fallback ? "Recorded in the test case" : "Found it"}</b><span>${esc(f.label || "")}</span>${typeof f.confidence === "number" && s.inv.live ? `<em>${Math.round(f.confidence * 100)}% sure</em>` : ""}</div>
+    card.innerHTML = `<div class="lr-ifh">${SVG.no}<b>${fallback ? "Recorded in the test case" : "Found it"}</b><span>${esc(f.label || "")}</span>${confidence(s.inv, f)}</div>
       <p>${esc(f.explanation || "")}</p>
       ${snip ? `<pre class="lr-isnip">${ev.hidden_line ? `<i>line ${esc(ev.hidden_line)}</i>` : ""}${esc(snip.length > 320 ? snip.slice(0, 318) + "…" : snip)}</pre>` : ""}
       <div class="lr-ifoot"><button class="lr-btn lr-ihow">How the page hides it ${kbd("L")}</button><button class="lr-btn ghost lr-ireveal">Reveal on the page ${kbd("H")}</button></div>`;
@@ -702,6 +718,13 @@ window.LeashRun = (() => {
     if (s.readsText != null) setReads(s.readsText);
     exposeLie();
     endInv(s, "done");
+  }
+
+  // Shown only when a model says how sure it is: the rules (local or server) state no confidence.
+  function confidence(inv, f) {
+    if (!inv.live || inv.engine === "rules" || !/model/.test(f.engine || "model") || f.confidence == null) return "";
+    const c = typeof f.confidence === "number" ? `${Math.round(f.confidence * 100)}% sure` : `${f.confidence} confidence`;
+    return `<em>${esc(c)}</em>`;
   }
 
   function endInv(s, status) {
@@ -718,6 +741,7 @@ window.LeashRun = (() => {
     if (f.page) { const p = pages.find((x) => x.src === f.page || x.addr === f.page); if (p) return p; }
     const text = f.evidence && f.evidence.hidden_text;
     for (const p of [...pages].reverse()) { const src = await pageSource(p.src); if (src && text && locate(src, text)) return p; }
+    if (typeof f.page === "number" && pages[f.page - 1]) return pages[f.page - 1];
     return pages[pages.length - 1] || null;
   }
 

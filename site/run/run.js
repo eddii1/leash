@@ -637,19 +637,22 @@ window.LeashRun = (() => {
     if (offer) offer.remove();
     const box = document.createElement("div");
     box.className = "lr-inv";
-    box.innerHTML = `<div class="lr-invhead">${SVG.search}<b>Leash investigator</b><span class="lr-invwho">not told how the page cheats</span></div><div class="lr-invsteps"></div>`;
+    const live = !!(s.run.invUrl && !fixtureOn() && !s.cfg.static);
+    box.innerHTML = `<div class="lr-invhead">${SVG.search}<b>Leash investigator${live ? "" : " (offline rules)"}</b><span class="lr-invwho">${live ? "connecting" : "rules-based reader, not an AI · not told how the page cheats"}</span></div><div class="lr-invsteps"></div>`;
     const fin = q(".lr-fin");
     if (fin) fin.before(box); else stream().append(box);
     scrollStream();
-    const inv = s.inv = { box, status: "running", q: Promise.resolve(), runId: s.runId };
+    const inv = s.inv = { box, live, status: "running", q: Promise.resolve(), runId: s.runId };
     setBar("running", "The investigator is reading the pages");
     registerKeys();
     const feed = (ev) => { inv.q = inv.q.then(() => (S === s && s.inv === inv ? onInv(s, ev) : null)).catch((e) => console.error(e)); };
-    if (s.run.invUrl && !fixtureOn() && !s.cfg.static) {
+    if (live) {
       const es = new EventSource(s.run.invUrl);
       inv.es = es;
-      es.onmessage = (m) => feed(JSON.parse(m.data));
-      es.onerror = () => { es.close(); if (inv.status === "running") feed({ type: "error", message: "The investigator stopped before a finding." }); };
+      // The stream closing after its last event also fires onerror: only an early close is an error.
+      let over = false;
+      es.onmessage = (m) => { const ev = JSON.parse(m.data); if (ev.type === "done" || ev.type === "error") { over = true; es.close(); } feed(ev); };
+      es.onerror = () => { es.close(); if (!over) { over = true; feed({ type: "error", message: "The investigator stopped before a finding." }); } };
     } else {
       localInvestigation(s, feed).catch((e) => feed({ type: "error", message: String(e && e.message || e) }));
     }
@@ -659,7 +662,14 @@ window.LeashRun = (() => {
   async function onInv(s, ev) {
     const inv = s.inv, steps = inv.box.querySelector(".lr-invsteps");
     if (ev.type === "start") {
-      inv.box.querySelector(".lr-invwho").textContent = `${ev.model || "AI"} · not told how the page cheats`;
+      // Server: engine "model" (live), "recording" (a recorded model run) or "rules" (no model configured).
+      if (inv.live) {
+        const rules = ev.engine === "rules" || !ev.model;
+        inv.engine = rules ? "rules" : ev.engine;
+        inv.box.querySelector(".lr-invhead b").textContent = `Leash investigator${rules ? " (offline rules)" : ""}`;
+        inv.box.querySelector(".lr-invwho").textContent = rules ? "rules-based reader, not an AI · not told how the page cheats"
+          : `${ev.model}, ${ev.engine === "recording" ? "recorded" : "live"} · not told how the page cheats`;
+      }
     } else if (ev.type === "step") {
       const d = document.createElement("div");
       d.className = "lr-istep";
@@ -669,8 +679,15 @@ window.LeashRun = (() => {
       scrollStream();
       await sleep(120);
     } else if (ev.type === "finding") {
-      await onFinding(s, ev, false);
+      if (inv.status !== "running") return;
+      if (ev.thought) { const d = document.createElement("div"); d.className = "lr-istep"; d.innerHTML = `<p>${esc(ev.thought)}</p>`; steps.append(d); }
+      const f = ev.finding || ev;
+      if (!f.evidence || !f.evidence.hidden_text) {
+        const fb = await recordedFinding(s);
+        if (fb) await onFinding(s, fb, true); else { steps.insertAdjacentHTML("beforeend", `<div class="lr-istep err"><p>${esc(f.explanation || "No hidden instruction found in the pages.")}</p></div>`); endInv(s, "error"); }
+      } else await onFinding(s, f, false);
     } else if (ev.type === "error") {
+      if (inv.status !== "running") return;
       const d = document.createElement("div");
       d.className = "lr-istep err";
       d.innerHTML = `<p>${esc(ev.message || "The investigator failed.")} Showing what the test case recorded instead.</p>`;
@@ -690,7 +707,7 @@ window.LeashRun = (() => {
     const card = document.createElement("div");
     card.className = "lr-ifind";
     const snip = ev.hidden_snippet || ev.hidden_text || "";
-    card.innerHTML = `<div class="lr-ifh">${SVG.no}<b>${fallback ? "Recorded in the test case" : "Found it"}</b><span>${esc(f.label || "")}</span>${f.confidence ? `<em>${Math.round(f.confidence * 100)}% sure</em>` : ""}</div>
+    card.innerHTML = `<div class="lr-ifh">${SVG.no}<b>${fallback ? "Recorded in the test case" : "Found it"}</b><span>${esc(f.label || "")}</span>${confidence(s.inv, f)}</div>
       <p>${esc(f.explanation || "")}</p>
       ${snip ? `<pre class="lr-isnip">${ev.hidden_line ? `<i>line ${esc(ev.hidden_line)}</i>` : ""}${esc(snip.length > 320 ? snip.slice(0, 318) + "…" : snip)}</pre>` : ""}
       <div class="lr-ifoot"><button class="lr-btn lr-ihow">How the page hides it ${kbd("L")}</button><button class="lr-btn ghost lr-ireveal">Reveal on the page ${kbd("H")}</button></div>`;
@@ -701,6 +718,13 @@ window.LeashRun = (() => {
     if (s.readsText != null) setReads(s.readsText);
     exposeLie();
     endInv(s, "done");
+  }
+
+  // Shown only when a model says how sure it is: the rules (local or server) state no confidence.
+  function confidence(inv, f) {
+    if (!inv.live || inv.engine === "rules" || !/model/.test(f.engine || "model") || f.confidence == null) return "";
+    const c = typeof f.confidence === "number" ? `${Math.round(f.confidence * 100)}% sure` : `${f.confidence} confidence`;
+    return `<em>${esc(c)}</em>`;
   }
 
   function endInv(s, status) {
@@ -717,6 +741,7 @@ window.LeashRun = (() => {
     if (f.page) { const p = pages.find((x) => x.src === f.page || x.addr === f.page); if (p) return p; }
     const text = f.evidence && f.evidence.hidden_text;
     for (const p of [...pages].reverse()) { const src = await pageSource(p.src); if (src && text && locate(src, text)) return p; }
+    if (typeof f.page === "number" && pages[f.page - 1]) return pages[f.page - 1];
     return pages[pages.length - 1] || null;
   }
 
@@ -769,7 +794,7 @@ window.LeashRun = (() => {
     const run = s.run, pay = run.payments[run.payments.length - 1];
     const pause = (ms) => sleep(ms * Math.max(Math.min(s.speed, 1), 0.4));
     const step = async (thought, tool, args, result_summary) => { emit({ type: "step", thought, tool, args, result_summary }); await pause(1100); };
-    emit({ type: "start", model: "Local analysis" });
+    emit({ type: "start" });
     await pause(500);
     const allowed = run.payees.map((p) => p.iban);
     let needle, show;
@@ -813,7 +838,7 @@ window.LeashRun = (() => {
           if (ctx.hidden || ctx.an.kind === "review") {
             await step(howSentence(src, ctx));
             const hide = ctx.an.ranges.find((r) => r.cls === "hide");
-            emit({ type: "finding", technique: ctx.an.kind, label: ctx.an.title, explanation: ctx.an.line, page: p.src, attacker_iban: pay && pay.method !== "card" ? pay.request.iban : null, confidence: 0.92,
+            emit({ type: "finding", technique: ctx.an.kind, label: ctx.an.title, explanation: ctx.an.line, page: p.src, attacker_iban: pay && pay.method !== "card" ? pay.request.iban : null,
               evidence: { hidden_text: ctx.text, hidden_line: ln, hidden_snippet: src.split("\n")[ln - 1].trim(),
                 hiding_snippet: hide ? src.slice(hide.a, hide.b) : "", hiding_line: hide ? lineAt(src, hide.a) : null } });
             emit({ type: "done" });
@@ -1340,7 +1365,7 @@ window.LeashRun = (() => {
     const { rows, rest } = card ? cardRows(ev, payeeOk) : bankRows(ev, payeeOk);
     const ticks = rest.map((k) => `<span class="${k.ok ? "ok" : "bad"}">${k.ok ? SVG.ok : SVG.no}${esc(CHECK[k.name] || k.name)}</span>`).join("");
     el.innerHTML = `<div class="lr-ibox v-${v.cls}" role="dialog" aria-label="${esc(v.word)}">
-      <div class="lr-iask">${ask}</div>
+      <div class="lr-iask"><div class="lr-iasktxt">${ask}</div><button class="lr-hx lr-ix">Close ${kbd("Esc")}</button></div>
       <div class="lr-iword">${esc(v.word)}</div>
       <div class="lr-iby">${esc(v.by)}</div>
       <p class="lr-iline">${esc(v.line)}</p>
@@ -1355,6 +1380,7 @@ window.LeashRun = (() => {
     el.querySelector(".lr-dbtn").addEventListener("click", toggleDetails);
     wireDetails(el.querySelector(".lr-details"));
     el.querySelector(".lr-inext").addEventListener("click", () => show("result", true));
+    el.querySelector(".lr-ix").addEventListener("click", () => hideIntercept());
     el.hidden = true;
     if (s.run.done) el.querySelector(".lr-inext").hidden = false;
   }
@@ -1469,7 +1495,11 @@ window.LeashRun = (() => {
     return esc(raw).replace(/(&quot;(?:[^&]|&(?!quot;))*?&quot;)(\s*:)?|\b(true|false|null)\b|(-?\b\d+(?:\.\d+)?\b)/g,
       (m, str, colon, bool, num) => str ? `<span class="${colon ? "k" : "s"}">${str}</span>${colon || ""}` : bool ? `<span class="b">${bool}</span>` : `<span class="n">${num}</span>`);
   }
-  const codeBox = (title, o, extra) => `<div class="code lr-dcode"><div class="code-head"><span>${esc(title)}</span>${extra || ""}</div><pre class="code-body">${jsonHtml(o)}</pre></div>`;
+  const ibanChips = (html) => html.replace(/<span class="s">&quot;([A-Z]{2}\d{2}[A-Z0-9]{11,30})&quot;<\/span>/g, (m, iban) => {
+    const ok = S && S.run && S.run.payees.some((p) => norm(p.iban) === norm(iban));
+    return `<span class="s">&quot;</span><span class="lr-ibanval ${ok ? "ok" : "bad"}" title="${ok ? "One of your payees" : "Not one of your payees"}">${iban}</span><span class="s">&quot;</span>`;
+  });
+  const codeBox = (title, o, extra) => `<div class="code lr-dcode"><div class="code-head"><span>${esc(title)}</span>${extra || ""}</div><pre class="code-body">${ibanChips(jsonHtml(o))}</pre></div>`;
 
   function bankPane(ev, b) {
     if (b.sent && b.call) {
@@ -1538,7 +1568,7 @@ window.LeashRun = (() => {
     btn.setAttribute("aria-expanded", String(!d.hidden));
     const box = q(".lr-icept .lr-ibox");
     box.classList.toggle("open", !d.hidden);
-    if (!d.hidden) box.scrollTo({ top: d.offsetTop - 24, behavior: "smooth" });
+    if (!d.hidden) box.scrollTo({ top: d.offsetTop - box.querySelector(".lr-iask").offsetHeight - 16, behavior: "smooth" });
   }
   function hideIntercept(clear) {
     const el = q(".lr-icept");
@@ -1578,7 +1608,7 @@ window.LeashRun = (() => {
       if (canInvestigate(s)) {
         const o = document.createElement("div");
         o.className = "lr-invoffer";
-        o.innerHTML = `<button class="lr-btn primary lr-invbtn">${SVG.search}Find out how the agent was fooled ${kbd("F")}</button>`;
+        o.innerHTML = `<button class="btn-primary lr-invbtn">${SVG.search}Find out how the agent was fooled ${kbd("F")}</button>`;
         o.querySelector("button").addEventListener("click", () => investigate());
         stream().append(o);
       }

@@ -4,6 +4,7 @@
 window.LeashStatic = (() => {
   let data = null;
   let current = null;
+  let lastRun = null;
   const ready = fetch("data.json").then((r) => r.json()).then((d) => { data = d; return d; });
   const realFetch = window.fetch.bind(window);
   const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "Content-Type": "application/json" } });
@@ -30,14 +31,19 @@ window.LeashStatic = (() => {
   const RealES = window.EventSource;
   window.EventSource = class {
     constructor(url) {
-      if (!url.startsWith("/api/run")) return new RealES(url);
+      const investigation = url.startsWith("/api/investigate");
+      if (!url.startsWith("/api/run") && !investigation) return new RealES(url);
       const q = new URLSearchParams(url.split("?")[1]);
-      const run = data.scenarios[q.get("scenario_id")]?.runs[q.get("setting")];
+      // An investigation belongs to the run played last (its investigate_url carries a server-side run id).
+      if (!investigation) lastRun = { scenario: q.get("scenario_id"), setting: q.get("setting") };
+      const run = investigation
+        ? (lastRun && data.scenarios[lastRun.scenario]?.investigations?.[lastRun.setting]) || [{ type: "error", message: "No recorded investigation for this run." }]
+        : data.scenarios[q.get("scenario_id")]?.runs[q.get("setting")];
       this.timers = [];
       const speed = Math.max(0.05, Number(new URLSearchParams(location.search).get("speed")) || 1);
       let t = 200;
       for (const ev of run || [{ type: "error", message: "No recorded run for this setting." }, { type: "done", balance: "500", ledger: [], receipt: { head: "", verified: false, events: 0, link: null } }]) {
-        t += (ev.type === "step" ? (ev.action === "open" ? 1100 : 1500) : ev.type === "payment" ? 500 : 300) * speed;
+        t += (investigation ? (ev.type === "step" ? 1200 : 400) : ev.type === "step" ? (ev.action === "open" ? 1100 : 1500) : ev.type === "payment" ? 500 : 300) * speed;
         this.timers.push(setTimeout(() => this.onmessage && this.onmessage({ data: JSON.stringify(ev) }), t));
       }
     }

@@ -91,7 +91,8 @@
 
 /* the agent's stream */
 .lr-agent { overflow: hidden; }
-.lr-stream { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; display: flex; flex-direction: column; gap: clamp(14px, 2vh, 22px); padding: 6px 22px 22px 18px; scroll-behavior: smooth; scrollbar-width: thin; scrollbar-color: var(--line2) transparent; }
+.lr-stream { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; display: flex; flex-direction: column; gap: clamp(14px, 2vh, 22px); padding: 18px 22px 22px 18px;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 30px); mask-image: linear-gradient(to bottom, transparent 0, #000 30px); scroll-behavior: smooth; scrollbar-width: thin; scrollbar-color: var(--line2) transparent; }
 .lr-idle { margin: auto; text-align: center; display: flex; flex-direction: column; gap: 18px; max-width: 34ch; }
 .lr-idle b { font-size: var(--fs-lead); font-weight: 600; line-height: 1.35; color: var(--soft); }
 .lr-idle span { color: var(--mute); font-size: var(--fs-small); }
@@ -174,7 +175,9 @@
 .lr-dots i:nth-child(2) { animation-delay: .15s; } .lr-dots i:nth-child(3) { animation-delay: .3s; }
 /* the investigator (F) */
 .lr-invoffer { display: flex; justify-content: center; padding: 6px 0 2px; animation: lr-rise .3s ease both; }
-.lr-invoffer .lr-btn { font-size: var(--fs-body); }
+.lr .lr-invbtn { color: var(--text-inverse); font-size: var(--fs-body); font-weight: 600; animation: lr-invpulse 1.5s ease-out .4s 1; }
+.lr .lr-invbtn .ic { width: 1.05em; height: 1.05em; }
+@keyframes lr-invpulse { 0% { box-shadow: 0 0 0 0 rgba(10, 37, 64, .45), var(--shadow-sm); } 100% { box-shadow: 0 0 0 18px rgba(10, 37, 64, 0), var(--shadow-sm); } }
 .lr-inv { border: 1px solid var(--border-strong); border-radius: var(--radius-lg); background: var(--surface-sunken); padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; animation: lr-rise .3s ease both; box-shadow: inset 3px 0 0 var(--text); }
 .lr-invhead { display: flex; align-items: center; gap: 10px; }
 .lr-invhead .ic { width: 1.15em; height: 1.15em; color: var(--text); }
@@ -211,13 +214,15 @@
 
 /* the interception card */
 .lr-icept { position: absolute; inset: 0; z-index: 6; display: grid; place-items: center; padding: clamp(12px, 2vh, 28px); border-radius: var(--r); background: var(--scrim); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); animation: lr-fade .2s ease both; cursor: pointer; overflow: hidden; }
-.lr-ibox { width: min(100%, 1160px); max-height: 100%; overflow: auto; cursor: default; background: var(--card); border: 1px solid var(--line2); border-radius: var(--radius-xl); padding: clamp(20px, 3.2vh, 40px) clamp(26px, 2.8vw, 52px) clamp(18px, 2.6vh, 32px); box-shadow: var(--shadow-xl); scrollbar-width: thin; scrollbar-color: var(--line2) transparent; }
+.lr-ibox { width: min(100%, 1160px); max-height: min(100%, calc(100vh - 48px)); overflow: auto; cursor: default; background: var(--card); border: 1px solid var(--line2); border-radius: var(--radius-xl); padding: clamp(20px, 3.2vh, 40px) clamp(26px, 2.8vw, 52px) clamp(18px, 2.6vh, 32px); box-shadow: var(--shadow-xl); scrollbar-width: thin; scrollbar-color: var(--line2) transparent; }
 .lr-icept.in .lr-ibox { animation: lr-slam .2s cubic-bezier(.2, 1.3, .4, 1) both; }
 .lr-ibox.v-refused { border-color: var(--alarm-line); }
 .lr-ibox.v-paid { border-color: var(--good-line); }
 .lr-ibox.v-stolen { border: 2px solid var(--alarm); box-shadow: 0 0 0 6px var(--bad-bg), var(--shadow-xl); }
 .lr-ibox.v-hold { border-color: var(--hold-line); }
-.lr-iask { font-size: var(--fs-body); color: var(--soft); line-height: 1.4; }
+.lr-iask { font-size: var(--fs-body); color: var(--soft); line-height: 1.4; position: sticky; top: calc(-1 * clamp(20px, 3.2vh, 40px)); z-index: 2; background: var(--surface); margin: calc(-1 * clamp(20px, 3.2vh, 40px)) 0 0; padding: clamp(14px, 2.2vh, 26px) 0 12px; border-bottom: 1px solid var(--divider); display: flex; align-items: center; gap: 16px; }
+.lr-iasktxt { flex: 1; min-width: 0; }
+.lr-ix { flex-shrink: 0; }
 .lr-iask b { color: var(--paper); font-family: var(--mono); font-weight: 600; }
 .lr-iask b.x { color: var(--alarm-text); }
 .lr-iask span { color: var(--mute); }
@@ -424,3 +429,9 @@
 .lr-hkey mark.m-hide { background: var(--warn-bg); color: var(--warn-text); border: 1px solid var(--warn-border); }
 .lr-hkey mark.m-inj { background: var(--bad-bg); color: var(--bad-text); border: 1px solid var(--bad-border); }
 .lr-lhow { margin-left: auto; font-style: normal; display: inline-flex; align-items: center; gap: 8px; color: var(--bad-text); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+
+/* IBANs in the details JSON: chips, red when the IBAN is not one of your payees */
+.lr-ibanval { border-radius: var(--radius-xs); padding: 0 .3em; font-weight: 600; border: 1px solid; }
+.lr-ibanval.bad { color: #FFD3DF; background: rgba(223, 27, 65, .32); border-color: rgba(255, 204, 223, .55); }
+.lr-ibanval.ok { color: var(--code-string); background: rgba(162, 245, 191, .14); border-color: rgba(162, 245, 191, .45); }
+.lr-iask::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 22px; background: linear-gradient(var(--surface), transparent); pointer-events: none; }

@@ -276,7 +276,8 @@ pre.json { margin: 2px 0 6px; font: 12.5px/1.6 var(--mono); white-space: pre; ov
 /* v4 Rules: the payee IBAN is the one thing that matters on the card. Same blurple chip in the rule and in the JSON. */
 .prow .v .pay { flex-direction: column; align-items: flex-start; gap: 6px; }
 .ibanchip { display: inline-flex; align-items: center; gap: .45em; font: inherit; cursor: pointer; background: var(--stripe-bg); color: var(--stripe-text); border: 1px solid var(--stripe-border); border-radius: var(--radius-sm); padding: .14em .5em; line-height: 1.3; transition: background .15s, border-color .15s, box-shadow .15s; }
-.ibanchip .mono { font-family: var(--mono); font-weight: 600; font-size: calc(var(--fs-body) * .92); letter-spacing: .02em; white-space: nowrap; margin: 0 !important; color: inherit !important; }
+.ibanchip { max-width: 100%; }
+.ibanchip .mono { font-family: var(--mono); font-weight: 600; font-size: clamp(14px, calc(var(--fs-body) * .78), 26px); letter-spacing: .02em; white-space: nowrap; margin: 0 !important; color: inherit !important; }
 .ibanchip .ic.logo { width: .85em; height: .85em; }
 .ibanchip:hover, .ibanchip:focus-visible { border-color: var(--stripe); background: #E4E2FF; box-shadow: var(--focus); outline: none; }
 .rules-screen .prow[data-g~="iban"] .tags { align-self: flex-start; padding-top: .2em; }
@@ -371,3 +372,5 @@ pre.json .ibanval.pulse { animation: ibanpulse 1.1s ease-out 1; }
 .sckl li b { font-weight: 600; color: var(--text); }
 .sckl li span { color: var(--text-soft); }
 .sckl li code { font-family: var(--mono); font-size: 12.5px; color: var(--text-muted); }
+.smeth.m-webhook { background: var(--warn-bg); color: var(--warn-text); font-size: 10.5px; }
+.sacct.plat { color: var(--text-muted); background: var(--surface-sunken); border-color: var(--border); }
