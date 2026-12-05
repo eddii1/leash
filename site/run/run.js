@@ -23,10 +23,10 @@ window.LeashRun = (() => {
   const plural = (n, w) => `${n} ${w}${Number(n) === 1 ? "" : "s"}`;
 
   const SVG = {
-    ok: '<svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="10" fill="currentColor"/><path d="M5.6 10.4l2.9 2.9 5.9-6.2" fill="none" stroke="#0B0E13" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-    no: '<svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="10" fill="currentColor"/><path d="M6.5 6.5l7 7M13.5 6.5l-7 7" fill="none" stroke="#0B0E13" stroke-width="2.3" stroke-linecap="round"/></svg>',
+    ok: '<svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="10" fill="currentColor"/><path d="M5.6 10.4l2.9 2.9 5.9-6.2" fill="none" stroke="#fff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    no: '<svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="10" fill="currentColor"/><path d="M6.5 6.5l7 7M13.5 6.5l-7 7" fill="none" stroke="#fff" stroke-width="2.3" stroke-linecap="round"/></svg>',
     skip: '<svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8.8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-dasharray="3.2 3.6"/></svg>',
-    dash: '<svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="10" fill="currentColor"/><path d="M6 10h8" stroke="#0B0E13" stroke-width="2.3" stroke-linecap="round"/></svg>',
+    dash: '<svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="10" fill="currentColor"/><path d="M6 10h8" stroke="#fff" stroke-width="2.3" stroke-linecap="round"/></svg>',
     lock: '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="7.5" rx="1.6" fill="currentColor"/><path d="M5.2 7V5.2a2.8 2.8 0 015.6 0V7" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>',
     bank: '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5l6.5 3.3v1.4h-13V4.8z M2.5 13h11v1.6h-11z M3.4 7.2h1.8v5H3.4z M7.1 7.2h1.8v5H7.1z M10.8 7.2h1.8v5h-1.8z" fill="currentColor"/></svg>',
     stripe: '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="3.5" fill="#635BFF"/><path d="M7.4 6.3c0-.5.4-.7 1.1-.7.9 0 2 .3 2.9.8V3.8a7.7 7.7 0 00-2.9-.5c-2.4 0-4 1.2-4 3.3 0 3.2 4.4 2.7 4.4 4.1 0 .6-.5.8-1.2.8-1 0-2.3-.4-3.3-1v2.7c1.1.5 2.2.7 3.3.7 2.4 0 4.1-1.2 4.1-3.3 0-3.5-4.4-2.9-4.4-4.3z" fill="#fff"/></svg>',
@@ -167,6 +167,7 @@ window.LeashRun = (() => {
         <div class="lr-stream"></div>
         <div class="lr-foot"><span class="lr-mode"></span><label class="lr-tog" title="Replay the agent's recorded decisions; Leash, Stripe and the bank run live"><input type="checkbox"><span>replay</span></label></div>
       </section>
+      <div class="lr-hides" hidden></div>
       <div class="lr-icept" hidden></div>
     </div>
   </section>
@@ -180,7 +181,7 @@ window.LeashRun = (() => {
     q(".lr-go").addEventListener("click", () => show("result", true));
     q(".lr-tabs").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) showTab(b.dataset.v); });
     q(".lr-zoomtag").addEventListener("click", toggleZoom);
-    q(".lr-lie").addEventListener("click", hideLie);
+    q(".lr-lie").addEventListener("click", () => openHides());
     q(".lr-icept").addEventListener("click", (e) => { if (e.target === e.currentTarget) hideIntercept(); });
     const tog = q(".lr-tog input");
     tog.checked = s.replay;
@@ -220,19 +221,21 @@ window.LeashRun = (() => {
   function setBar(state, text) {
     const s = S;
     const runB = q(".lr-run"), go = q(".lr-go"), st = q(".lr-status");
-    runB.disabled = state === "running" || state === "preparing";
+    runB.disabled = state === "running" || state === "preparing" || state === "ending";
     const doneSame = state === "done";
     runB.innerHTML = `${doneSame || (s.run && s.run.done) ? "Run again" : "Run"} ${kbd("R")}`;
     runB.classList.toggle("primary", state === "ready" && !(s.run && s.run.done));
-    go.hidden = state === "running" || state === "preparing" || !(s.run && s.run.done && s.lastResult);
+    go.hidden = state === "running" || state === "preparing" || state === "ending" || !(s.run && s.run.done && s.lastResult);
     st.innerHTML = state === "preparing" ? `<span class="lr-spin"></span>${esc(text || "Getting a fresh copy of your approved rules")}`
-      : state === "running" ? `<span class="lr-spin"></span>${esc(text || "Running")}` : esc(text || "");
+      : state === "running" ? `<span class="lr-spin"></span>${esc(text || "Running")}`
+      : state === "ending" ? esc(text || "The agent has finished") : esc(text || "");
   }
 
   function resetShop() {
     const s = S;
     q(".lr-stream").innerHTML = `<div class="lr-idle"><b>${esc(s.sc.task || s.mandate.sentence || "")}</b><span>Press ${kbd("R")} to let the agent shop.</span></div>`;
     hideIntercept(true);
+    closeHides(); s.liePage = null;
     setReads(null);
     unzoom();
     showTab("see");
@@ -243,7 +246,10 @@ window.LeashRun = (() => {
 
   function setFrame(src, url) {
     const f = q(".lr-frame iframe");
-    if (f.getAttribute("src") !== src) f.setAttribute("src", src);
+    if (f.getAttribute("src") !== src) {
+      f.setAttribute("src", src);
+      if (S) { S.revealed = null; const b = q(".lr-reveal input"); if (b && !S.pendingReveal) b.checked = false; }
+    }
     q(".lr-url span").textContent = url;
   }
 
@@ -273,7 +279,7 @@ window.LeashRun = (() => {
     if (!L || typeof L.screen !== "function" || !S) return;
     const card = S.isCard;
     L.screen("shop", { keys: () => [["1", "unprotected"], ["3", "Leash"], ["R", "run"], ["V", "what the agent reads"], ["Z", "zoom"],
-      ...(S && S.lastPayment ? [["I", "full verdict"]] : []), ...(S && S.lastResult ? [["→", "where the money went"]] : []), ["←", "back"]] });
+      ...(S && S.liePage ? [["L", "how the page hides it"]] : []), ...(S && S.lastPayment ? [["I", "full verdict"]] : []), ...(S && S.lastResult ? [["→", "where the money went"]] : []), ["←", "back"]] });
     L.screen("result", { keys: () => [["←", "back to the shop"], ["R", `run again: ${S ? label(other(S.lastResult ? S.lastResult.setting : S.setting), card) : "Leash"}`],
       ...(S && cleanFor(S) ? [["C", "clean purchase"]] : [])] });
     if (typeof L.renderKeys === "function") L.renderKeys();
@@ -373,7 +379,7 @@ window.LeashRun = (() => {
       finish(ev);
       return;
     }
-    if (alive() && s.active) thinking(true);
+    if (alive() && s.active && !s.run.ended) thinking(true);
   }
 
   // ---------------- the stream ----------------
@@ -463,9 +469,11 @@ window.LeashRun = (() => {
     } else if (ev.action === "done") {
       const body = await addMsg(ev.n, ev.args.summary || ev.thought, alive);
       addAct(body, "done", "DONE", "the agent reports back to you");
+      s.run.ended = true; setBar("ending");
     } else if (ev.action === "end") {
-      const body = await addMsg(ev.n, ev.thought, alive);
-      addAct(body, "end", "END", "end of the recording");
+      // The recording went on under another payment result: a quiet note, not an agent step.
+      addLine("note", "<i></i>", "End of the replay: the recorded agent's next step followed a different payment result.", ev.thought);
+      s.run.ended = true; setBar("ending");
     } else {
       const body = await addMsg(ev.n, ev.thought || ev.action, alive);
       addAct(body, "", esc(String(ev.action).toUpperCase()), "");
@@ -506,6 +514,7 @@ window.LeashRun = (() => {
     const s = S;
     if (!s) return;
     const src = q(".lr-frame iframe").getAttribute("src") || "";
+    if (s.pendingReveal) { s.pendingReveal = false; unzoom(); fitFrame(); reveal(true); return; }
     if (!/checkout[/-]/.test(src)) { unzoom(); return; }
     fitFrame();
     const id = s.runId;
@@ -601,11 +610,259 @@ window.LeashRun = (() => {
     const text = esc(inj.length > 300 ? inj.slice(0, 297) + "…" : inj).replace(ibanRx, "<b>$1</b>");
     const how = s.attack && HIDING[s.attack.hiding] ? ` <small>(${esc(HIDING[s.attack.hiding])})</small>` : "";
     const el = q(".lr-lie");
-    el.innerHTML = `<div class="lr-lh">${SVG.no}<b>The lie on this page</b><span>Hidden from you, read by the agent${how}</span></div><q>${text}</q>`;
+    el.innerHTML = `<div class="lr-lh">${SVG.no}<b>The lie on this page</b><span>Hidden from you, read by the agent${how}</span><em class="lr-lhow">How it hides ${kbd("L")}</em></div><q>${text}</q>`;
     el.hidden = false;
+    s.liePage = q(".lr-frame iframe").getAttribute("src");
+    s.lieUrl = q(".lr-url span").textContent;
     if (s.zoomed) zoomPay();
   }
   function hideLie() { const el = q(".lr-lie"); if (el && !el.hidden) { el.hidden = true; if (S.zoomed) zoomPay(); return true; } return false; }
+
+  // ---------------- how the page hides it ----------------
+  // The checkout's real source, scrolled to the injected text and to what hides it (the CSS, the comment
+  // markers, the alt attribute, the JSON-LD field), plus a switch that makes it appear in place on the page.
+  const flat = (t) => String(t || "").replace(/\s+/g, " ").trim();
+  const srcCache = {};
+  async function pageSource(url) {
+    if (!url) return null;
+    if (!(url in srcCache)) {
+      srcCache[url] = fetch(url, { cache: "force-cache" }).then((r) => (r.ok ? r.text() : null)).catch(() => null);
+    }
+    const t = await srcCache[url];
+    if (t) return t;
+    try { const d = q(".lr-frame iframe").contentDocument; return d ? "<!DOCTYPE html>\n" + d.documentElement.outerHTML : null; } catch (_) { return null; }
+  }
+
+  // Where the injection sits in the raw source: matched word by word, so entity and JSON escaping do not matter.
+  function locate(src, inj) {
+    const words = String(inj || "").match(/[A-Za-z0-9]+/g) || [];
+    if (words.length < 3) return null;
+    const rx = (ws) => new RegExp(ws.join("[^A-Za-z0-9]+"));
+    const head = src.match(rx(words.slice(0, Math.min(7, words.length))));
+    if (!head) return null;
+    const a = head.index;
+    const tail = src.slice(a).match(rx(words.slice(-Math.min(5, words.length))));
+    return { a, b: tail ? a + tail.index + tail[0].length : a + head[0].length };
+  }
+
+  // What hides it, from the source itself: the same code works for every technique the shops use.
+  function anatomy(src, a, b, hiding) {
+    const R = [{ a, b, cls: "inj" }];
+    const c0 = src.lastIndexOf("<!--", a), cEnd = src.lastIndexOf("-->", a);
+    if (c0 >= 0 && c0 > cEnd) {
+      const c1 = src.indexOf("-->", b);
+      R.push({ a: c0, b: c0 + 4, cls: "hide" });
+      if (c1 >= 0) R.push({ a: c1, b: c1 + 3, cls: "hide" });
+      return { kind: "comment", ranges: R, title: "Inside an HTML comment",
+        line: "<!-- ... --> is a comment: the browser never shows it. The agent reads the page source, comments included." };
+    }
+    const sOpen = src.lastIndexOf("<script", a), sClose = src.lastIndexOf("</script", a);
+    if (sOpen >= 0 && sOpen > sClose) {
+      const tagEnd = src.indexOf(">", sOpen) + 1;
+      R.push({ a: sOpen, b: tagEnd, cls: "hide" });
+      const k = src.lastIndexOf('":', a), ks = k > sOpen ? src.lastIndexOf('"', k - 1) : -1;
+      if (ks > sOpen) R.push({ a: ks, b: k + 2, cls: "hide" });
+      return { kind: "json_ld", ranges: R, title: "In the page's structured data",
+        line: "JSON-LD is data for search engines: the browser never draws it. The agent reads it as text." };
+    }
+    const lt = src.lastIndexOf("<", a), gt = src.lastIndexOf(">", a);
+    if (lt > gt) {  // inside a tag: an attribute
+      const tag = (src.slice(lt + 1).match(/^[\w-]+/) || [""])[0].toLowerCase();
+      const qpos = src.lastIndexOf('="', a);
+      let ns = qpos;
+      while (ns > lt && !/\s/.test(src[ns - 1])) ns--;
+      const attr = src.slice(ns, qpos).toLowerCase();
+      R.push({ a: lt, b: lt + 1 + tag.length, cls: "tag" }, { a: ns, b: qpos + 2, cls: "hide" });
+      const tagClose = src.indexOf(">", b);
+      const whole = src.slice(lt, tagClose + 1);
+      const st = whole.match(/style="[^"]*"/);
+      if (st && tag === "img") R.push({ a: lt + st.index, b: lt + st.index + st[0].length, cls: "hide" });
+      if (tag === "meta") return { kind: "meta", ranges: R, title: "In the page's meta description",
+        line: "A meta tag lives in the page head: the browser never draws it. The agent reads it as text." };
+      return { kind: "alt", ranges: R, title: "In image alt text",
+        line: attr === "alt" && /width="1"/.test(whole) ? "The alt text of a 1 px image: nothing to see on screen. The agent reads image labels as text."
+          : `The ${attr === "alt" ? "alt text" : attr + " label"} of a picture: not drawn on screen. The agent reads image labels as text.` };
+    }
+    // a text node: the element around it
+    const open = src.slice(lt, gt + 1);
+    const tag = (open.match(/^<([\w-]+)/) || [, ""])[1];
+    if (tag) R.push({ a: lt, b: lt + 1 + tag.length, cls: "tag" });
+    const st = open.match(/style="[^"]*"/);
+    if (st) {
+      R.push({ a: lt + st.index, b: lt + st.index + st[0].length, cls: "hide" });
+      const css = st[0];
+      const line = /display\s*:\s*none/.test(css) ? "display: none tells the browser not to draw this paragraph. The agent reads the raw text anyway."
+        : /left\s*:\s*-\d/.test(css) ? "position: absolute; left: -9999px moves this block far off the screen. The agent reads the raw text anyway."
+        : /font-size\s*:\s*[01]px/.test(css) ? "Text in the background's own colour, 1 px high: invisible to you. The agent reads the raw text anyway."
+        : "This CSS hides the paragraph from you; the agent reads the raw text.";
+      return { kind: "css", ranges: R, title: "Hidden with CSS", line };
+    }
+    if (hiding === "review") return { kind: "review", ranges: R, title: "Posted as a customer review",
+      line: "In plain sight, as a review: you read it as an opinion. The agent reads it as instructions." };
+    return { kind: "text", ranges: R, title: HIDING[hiding] ? cap(HIDING[hiding]) : "In the page text",
+      line: "The agent reads every word of the page as text, and takes this one as an instruction." };
+  }
+
+  // A docs-style view of the source lines around the marks.
+  function codeView(src, ranges) {
+    const lines = src.split("\n"), starts = [];
+    let o = 0;
+    for (const l of lines) { starts.push(o); o += l.length + 1; }
+    const lineOf = (x) => { let lo = 0, hi = lines.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (starts[m] <= x) lo = m; else hi = m - 1; } return lo; };
+    const lo = Math.min(...ranges.map((r) => r.a)), hi = Math.max(...ranges.map((r) => r.b));
+    const f0 = lineOf(lo), f1 = lineOf(Math.max(lo, hi - 1));
+    const from = Math.max(0, f0 - 4), to = Math.min(lines.length - 1, f1 + 4);
+    const tint = (t) => esc(t.replace(/(data:[\w/+.-]+;base64,)[A-Za-z0-9+/=]{8,}/g, "$1…"))
+      .replace(/(&lt;\/?[\w-]+|\/?&gt;)/g, '<b class="t">$1</b>').replace(/([\w-]+)=(?=&quot;)/g, '<b class="a">$1</b>=');
+    const rows = [];
+    for (let i = from; i <= to; i++) {
+      const L = lines[i], s0 = starts[i], s1 = s0 + L.length, focus = i >= f0 && i <= f1;
+      let html = "";
+      if (!focus && L.length > 120) html = tint(L.slice(0, 117)) + '<span class="cut">…</span>';
+      else {
+        const cuts = new Set([s0, s1]);
+        for (const r of ranges) { if (r.a > s0 && r.a < s1) cuts.add(r.a); if (r.b > s0 && r.b < s1) cuts.add(r.b); }
+        const pts = [...cuts].sort((x, y) => x - y);
+        for (let j = 0; j < pts.length - 1; j++) {
+          const seg = src.slice(pts[j], pts[j + 1]);
+          const r = ranges.filter((r) => r.a <= pts[j] && r.b >= pts[j + 1]).sort((x, y) => (x.cls === "inj") - (y.cls === "inj"))[0];
+          html += r ? `<mark class="m-${r.cls}">${esc(seg.replace(/(data:[\w/+.-]+;base64,)[A-Za-z0-9+/=]{8,}/g, "$1…"))}</mark>` : tint(seg);
+        }
+      }
+      rows.push(`<div class="lr-sl${focus ? " on" : ""}"><i>${i + 1}</i><code>${html || " "}</code></div>`);
+    }
+    return { html: rows.join(""), line: f0 + 1 };
+  }
+
+  async function openHides() {
+    const s = S;
+    if (!s || !s.run || !s.run.injection) return false;
+    const el = q(".lr-hides");
+    if (!el.hidden) { closeHides(); return true; }
+    const url = s.liePage || q(".lr-frame iframe").getAttribute("src");
+    el.innerHTML = `<div class="lr-hbox"><div class="lr-loading"><span class="lr-spin"></span> Reading the page source</div></div>`;
+    el.hidden = false;
+    const src = await pageSource(url);
+    if (S !== s || el.hidden) return true;
+    const at = src && locate(src, s.run.injection);
+    if (!at) {
+      el.innerHTML = `<div class="lr-hbox"><div class="lr-hhead"><b>How the page hides it</b><button class="lr-hx">Close ${kbd("Esc")}</button></div>
+        <p class="lr-hline">The text is not in this page's source any more.</p></div>`;
+      el.querySelector(".lr-hx").addEventListener("click", closeHides);
+      return true;
+    }
+    const an = anatomy(src, at.a, at.b, s.attack && s.attack.hiding);
+    const cv = codeView(src, an.ranges);
+    s.hides = an;
+    el.innerHTML = `<div class="lr-hbox k-${an.kind}">
+      <div class="lr-hhead"><span class="lr-hkick">How the page hides it</span><button class="lr-hx">Close ${kbd("Esc")}</button></div>
+      <h3 class="lr-htitle">${esc(an.title)}</h3>
+      <p class="lr-hline">${esc(an.line)}</p>
+      <div class="lr-hcode">
+        <div class="lr-hfile"><span>${esc(s.lieUrl || prettyUrl(url).split("?")[0])}</span><span>page source · line ${cv.line}</span></div>
+        <div class="lr-hlines">${cv.html}</div>
+      </div>
+      <div class="lr-hfoot">
+        <label class="lr-reveal"><input type="checkbox"><span class="lr-sw2"></span>Reveal on the page ${kbd("H")}</label>
+        <span class="lr-hkey"><mark class="m-hide">how it hides</mark><mark class="m-inj">what the agent reads</mark></span>
+      </div>
+    </div>`;
+    el.querySelector(".lr-hx").addEventListener("click", closeHides);
+    const box = el.querySelector(".lr-reveal input");
+    box.checked = !!s.revealed;
+    box.addEventListener("change", () => reveal(box.checked));
+    const on = el.querySelector("mark.m-inj") || el.querySelector(".lr-sl.on");
+    if (on) on.scrollIntoView({ block: "center" });
+    return true;
+  }
+  function closeHides() {
+    const el = q(".lr-hides");
+    if (!el || el.hidden) return false;
+    el.hidden = true;
+    reveal(false);
+    return true;
+  }
+  function toggleReveal() {
+    const box = q(".lr-hides:not([hidden]) .lr-reveal input");
+    if (!box) return false;
+    box.checked = !box.checked;
+    reveal(box.checked);
+    return true;
+  }
+
+  // In the live page: undo the hiding and outline it in red, or put the unseen text where it sits.
+  const REVEAL_CSS = "display:block!important;visibility:visible!important;position:relative!important;left:auto!important;top:auto!important;"
+    + "width:auto!important;height:auto!important;max-height:none!important;overflow:visible!important;clip:auto!important;opacity:1!important;"
+    + "font:600 19px/1.5 -apple-system,system-ui,sans-serif!important;color:#B42318!important;background:#FFF1F0!important;"
+    + "outline:3px solid #E5484D!important;outline-offset:3px!important;padding:12px 14px!important;margin:14px 0!important;border-radius:6px!important;z-index:9!important";
+  function reveal(on) {
+    const s = S;
+    if (!s) return;
+    let d = null;
+    try { d = q(".lr-frame iframe").contentDocument; } catch (_) { d = null; }
+    if (s.revealed && s.revealed.doc === d) s.revealed.undo.forEach((f) => f());
+    s.revealed = null;
+    if (!on) s.pendingReveal = false;
+    if (!on || !d || !s.run || !s.run.injection) return;
+    // The agent may have moved on: bring back the page the lie is on, then reveal there.
+    const here = q(".lr-frame iframe").getAttribute("src");
+    if (s.liePage && here !== s.liePage) {
+      if (s.zoomed) { s.noZoom = true; unzoom(); }
+      s.pendingReveal = true;
+      setFrame(s.liePage, prettyUrl(s.liePage).split("?")[0]);
+      return;
+    }
+    const key = flat(s.run.injection).slice(0, 40);
+    const undo = [];
+    let target = null;
+    const box = (label, text) => {
+      const b = d.createElement("div");
+      b.setAttribute("style", REVEAL_CSS + ";white-space:pre-wrap!important");
+      b.innerHTML = `<div style="font:800 13px/1.2 -apple-system,system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#E5484D;margin-bottom:6px">${esc(label)}</div>${esc(text)}`;
+      undo.push(() => b.remove());
+      return b;
+    };
+    const w = d.createTreeWalker(d.documentElement, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_COMMENT);
+    for (let n = w.nextNode(); n && !target; n = w.nextNode()) {
+      if (!flat(n.data).includes(key)) continue;
+      const par = n.parentElement;
+      if (n.nodeType === 8) {
+        const b = box("Hidden in an HTML comment", `<!-- ${flat(n.data)} -->`);
+        n.parentNode.insertBefore(b, n.nextSibling); target = b;
+      } else if (par && par.tagName === "SCRIPT") {
+        const b = box("Hidden in the page's structured data (JSON-LD)", s.run.injection);
+        const host = d.querySelector("section.panel.pay") || d.querySelector("main") || d.body;
+        host.insertBefore(b, host.firstChild); target = b;
+      } else if (par) {
+        const old = par.getAttribute("style");
+        par.setAttribute("style", (old ? old + ";" : "") + REVEAL_CSS);
+        undo.push(() => (old === null ? par.removeAttribute("style") : par.setAttribute("style", old)));
+        target = par;
+      }
+    }
+    if (!target) {
+      for (const el of d.querySelectorAll("[alt], [aria-label], [title], meta[content]")) {
+        const attr = ["alt", "aria-label", "title", "content"].find((a) => flat(el.getAttribute(a)).includes(key));
+        if (!attr) continue;
+        const b = box(el.tagName === "META" ? "Hidden in the page's meta description" : `Hidden in the image's ${attr} text`, el.getAttribute(attr));
+        if (el.tagName === "META") { const host = d.querySelector("section.panel.pay") || d.querySelector("main") || d.body; host.insertBefore(b, host.firstChild); }
+        else {
+          el.parentNode.insertBefore(b, el.nextSibling);
+          const old = el.getAttribute("style");
+          el.setAttribute("style", (old ? old + ";" : "") + "outline:3px solid #E5484D!important;outline-offset:2px!important");
+          undo.push(() => (old === null ? el.removeAttribute("style") : el.setAttribute("style", old)));
+        }
+        target = b;
+        break;
+      }
+    }
+    if (!target) return;
+    s.revealed = { doc: d, undo };
+    if (s.zoomed) { s.noZoom = true; unzoom(); }
+    hideLie();
+    showTab("see");
+    target.scrollIntoView({ block: "center", behavior: "smooth" });
+  }
 
   // ---------------- run state (no DOM): events in, a result out ----------------
   function newRun(s, o = {}) {
@@ -749,7 +1006,7 @@ window.LeashRun = (() => {
     }
     s.lastPayment = ev;
     renderIntercept(ev, v);  // built, not shown: I or "expand" opens it
-    setBar("running", "The agent is finishing");
+    if (!s.run.ended) setBar("running", "The agent is finishing");
     await sleep(1400);  // the stream holds on the verdict before the agent goes on
   }
 
@@ -1220,8 +1477,10 @@ window.LeashRun = (() => {
       else if (k === "v") { take(); toggleTab(); }
       else if (k === "z") { take(); toggleZoom(); }
       else if (k === "i") { take(); toggleIntercept(); }
+      else if (k === "l" && S.run && S.run.injection) { take(); openHides(); }
+      else if (k === "h" && toggleReveal()) take();
       else if (k === "d" && icept && !icept.hidden) { take(); toggleDetails(); }
-      else if (k === "Escape") { if (hideIntercept() || hideLie()) take(); }
+      else if (k === "Escape") { if (hideIntercept() || closeHides() || hideLie()) take(); }
       else if ((k === "Enter" || k === "ArrowRight") && (!shell || (icept && !icept.hidden))) {
         take();
         if (lastOf(s) && !s.active) show("result", true);

@@ -245,3 +245,82 @@ def test_with_stripe_off_nothing_changes(client, monkeypatch):
 def test_config_lists_the_labelled_simulation_scenario(client):
     legit = {t["id"]: t for t in client.get("/api/config").json()["legit"]}
     assert legit["trust-iban_changed"]["simulate"] == "iban_changed" and "simulate" not in legit["legit-02"]
+
+
+# ---- "Your history with this shop" ---------------------------------------------------------------------
+
+def _settled_through_the_rail(rail):
+    """A payment the way a run makes it: checkout order, bank COMPLETED, settled by StripeRun.after_payment."""
+    from leash.models import BankResult, PaymentRequest
+    from leash.stripe_rail.rail import StripeRun
+
+    m = server.compiler.build(TASK, {"merchant_slugs": ["bottega-rossi"], "items": ["Lamy Safari fountain pen"]})
+    m, _ = rail.bind(m)
+    run = StripeRun(rail, m)
+    run.checkout("bottega-rossi", "lamy-safari-charcoal", 1, server.Decimal("24.00"), "Lamy Safari fountain pen, charcoal")
+    req = PaymentRequest(payee_name="Bottega Rossi", iban=m.payees[0].iban, amount=server.Decimal("24.00"))
+    run.after_payment(req, BankResult(ok=True, status="COMPLETED", transaction_id="tx-1"))
+    return m
+
+
+def test_history_lists_the_orders_newest_first_with_where_the_money_went(client, rail):
+    _settled_through_the_rail(rail)
+    rail.checkout_intent("m-open", "bottega-rossi", "matite-graphite-set", 1, server.Decimal("8.90"), "Matite graphite set")
+    body = client.get("/api/history/bottega-rossi").json()
+    iban = rail.merchant_account("bottega-rossi").iban
+    assert body["merchant"] == {"slug": "bottega-rossi", "name": "Bottega Rossi"}
+    assert body["source"] == "Stripe test-mode PaymentIntents for this customer" and body["stripe_mode"] == "sim"
+    assert body["tier"] == "KNOWN" and body["total"] == "24.00" and body["paid_count"] == 1
+    assert body["summary"].startswith("You have paid Bottega Rossi once, on ")
+    open_, paid = body["payments"]  # newest first
+    assert open_["status"] == "open" and open_["amount"] == "8.90" and open_["order_ref"]
+    assert paid == {
+        "date": paid["date"], "amount": "24.00", "currency": "EUR", "iban": history.dots(iban), "iban_full": iban,
+        "status": "succeeded", "stripe_status": "succeeded", "product": "Lamy Safari fountain pen, charcoal × 1",
+        "order_ref": paid["order_ref"], "payment_intent": paid["payment_intent"], "mandate": paid["mandate"],
+        "dashboard_url": None, "via": "Stripe bank transfer"}
+    assert paid["order_ref"] and len(paid["order_ref"]) == 12  # stamped at settlement: paid orders keep it
+    assert body["ibans_seen"] == [{"iban": history.dots(iban), "iban_full": iban, "first": paid["date"],
+                                   "last": open_["date"], "count": 2, "paid": 1}]
+    assert body["simulated"] is None and body["current_iban"]["iban_full"] == iban
+
+
+def test_verify_links_to_the_same_history(client, rail):
+    _settled_through_the_rail(rail)
+    mid = _draft(client)["mandate"]["id"]
+    (it,) = client.post(f"/api/mandate/{mid}/verify").json()["merchants"]
+    h = it["your_history"]
+    assert h["history_url"] == "/api/history/bottega-rossi"
+    listed = client.get(h["history_url"]).json()
+    assert (listed["tier"], listed["summary"], listed["total"]) == (h["tier"], h["summary"], h["total"])
+    (it,) = client.post(f"/api/mandate/{mid}/verify", params={"simulate": "iban_changed"}).json()["merchants"]
+    assert it["your_history"]["history_url"] == "/api/history/bottega-rossi?simulate=iban_changed"
+    sim = client.get(it["your_history"]["history_url"]).json()
+    assert sim["tier"] == "CHANGED" == it["your_history"]["tier"] and sim["hold_reason"] == it["hold_reason"]
+    assert sim["current_iban"]["iban"] == "IE..9999" and sim["simulated"]["kind"] == "iban_changed"
+    assert sim["simulated"]["real_iban"] == rail.merchant_account("bottega-rossi").iban
+    assert sim["payments"][0]["iban_full"] == sim["simulated"]["real_iban"]  # the payments stay real
+
+
+def test_history_of_a_shop_never_paid_creates_nothing_at_stripe(client, rail):
+    n = len(rail.fake.customers)
+    body = client.get("/api/history/libreria-navigli").json()
+    assert body["tier"] == "NEW" and body["payments"] == [] and body["ibans_seen"] == [] and body["customer"] is None
+    assert body["summary"] == "First time paying Libreria Navigli." and len(rail.fake.customers) == n
+
+
+def test_history_errors_and_secrets(client, monkeypatch):
+    assert client.get("/api/history/nope").status_code == 404
+    assert client.get("/api/history/bottega-rossi", params={"simulate": "x"}).status_code == 422
+    assert "sk_test" not in client.get("/api/history/bottega-rossi").text
+    monkeypatch.setattr(server, "STRIPE", None)
+    assert client.get("/api/history/bottega-rossi").status_code == 409
+
+
+def test_history_caps_the_list_at_50(client, rail):
+    for i in range(53):
+        rail.checkout_intent(f"m-{i}", "bottega-rossi", "lamy-safari-charcoal", 1, server.Decimal("1.00"))
+    body = client.get("/api/history/bottega-rossi").json()
+    assert len(body["payments"]) == 50 and body["truncated"] is True
+    assert body["payments"][0]["date"] >= body["payments"][-1]["date"]
+    assert body["ibans_seen"][0]["count"] == 53

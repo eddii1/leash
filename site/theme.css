@@ -1,0 +1,217 @@
+/* Leash theme: Stripe-ecosystem light theme. Tokens + a few base styles + shared components.
+   Load it FIRST (before shell.css, flow.css, run.css). Guide and old->new mapping: docs/theme.md.
+   Leash keeps its own identity (the "Leash." wordmark); Stripe only lends the visual language.
+   One meaning per colour (docs/demo-ux.md): green ok/paid, red refused/attacker, amber attention,
+   indigo (blurple) = a fact from Stripe, slate = your bank. Navy is the neutral action colour. */
+:root {
+  /* ---------- raw palette (Stripe-like values, do not use directly in components) ---------- */
+  --navy-900: #0A2540;  /* Stripe docs/marketing heading navy */
+  --navy-800: #1A2C44;
+  --navy-700: #0F2E4F;
+  --slate-700: #3C4F69;
+  --slate-600: #425466;  /* stripe.com body copy */
+  --slate-500: #697386;  /* Dashboard secondary text */
+  --slate-400: #8792A2;
+  --slate-300: #A3ACB9;
+  --slate-200: #C1C9D2;  /* Dashboard strong border */
+  --slate-150: #D5DBE1;
+  --slate-100: #E3E8EE;  /* Dashboard border */
+  --slate-75: #EBEEF1;   /* row divider */
+  --slate-50: #F6F9FC;   /* docs / Dashboard page background */
+  --slate-25: #FAFBFD;
+  --white: #FFFFFF;
+  --blurple: #635BFF;
+  --blurple-600: #533AFD;
+  --blurple-700: #4032C8;
+
+  /* ---------- surfaces and text ---------- */
+  --bg: var(--slate-50);              /* page */
+  --surface: var(--white);            /* cards, bars, drawer */
+  --surface-raised: var(--white);     /* card + --shadow-md */
+  --surface-sunken: var(--slate-50);  /* wells, inputs, secondary fills */
+  --surface-hover: #F2F5F9;           /* row / item hover */
+  --surface-inverse: var(--navy-900); /* navy blocks, selected step, primary button */
+  --text: var(--navy-900);            /* headings, key values */
+  --text-soft: var(--slate-600);      /* body copy */
+  --text-muted: var(--slate-500);     /* secondary, labels */
+  --text-faint: var(--slate-300);     /* disabled, decorative only (fails contrast for text you must read) */
+  --text-inverse: var(--white);
+  --border: var(--slate-100);
+  --border-strong: var(--slate-200);
+  --divider: var(--slate-75);
+  --scrim: rgba(10, 37, 64, .34);
+  --focus: 0 0 0 4px rgba(1, 150, 237, .28);
+  --hover-tint: rgba(10, 37, 64, .04); /* replaces old rgba(255,255,255,.02) / rgba(242,244,247,.05) */
+  --mark-tint: rgba(10, 37, 64, .08);  /* replaces old rgba(242,244,247,.09) highlight */
+  --mark-hot: rgba(10, 37, 64, .16);   /* replaces old rgba(242,244,247,.17/.2) */
+
+  /* ---------- semantic status (Dashboard badge style: tinted bg, dark text, soft border) ---------- */
+  --ok: #0B8A4F;         /* fills (white text on it is fine), icons, dots */
+  --ok-text: #006F3A;
+  --ok-bg: #D7F7C2;
+  --ok-bg-soft: #EFFBE7; /* large panels */
+  --ok-border: #A6EB84;
+  --bad: #DF1B41;        /* fills, icons */
+  --bad-text: #B3093C;
+  --bad-bg: #FFE7F2;
+  --bad-bg-soft: #FFF4F8;
+  --bad-border: #FFCCDF;
+  --warn: #E8A30B;       /* dots, underlines, icons (not for white text) */
+  --warn-text: #A82C00;
+  --warn-bg: #FCEDB9;
+  --warn-bg-soft: #FEF9E6;
+  --warn-border: #FCD579;
+  --stripe: var(--blurple);       /* a fact from Stripe: the S badge, Stripe buttons, Stripe panel edge */
+  --stripe-text: var(--blurple-600);
+  --stripe-bg: #EEEDFF;
+  --stripe-bg-soft: #F7F7FF;
+  --stripe-border: #C9C6FF;
+  --bank: var(--slate-700);       /* your bank (OBP): slate */
+  --bank-text: var(--slate-700);
+  --bank-bg: #EEF2F7;
+  --bank-border: #C7D2E0;
+
+  /* ---------- code panel (Stripe docs: dark navy panel on a light page) ---------- */
+  --code-bg: var(--navy-900);
+  --code-head: var(--navy-700);
+  --code-border: #1D3D5F;
+  --code-text: #E3E8EE;
+  --code-muted: #8898AA;   /* punctuation, line numbers */
+  --code-key: #80E9FF;     /* object keys */
+  --code-string: #A2F5BF;  /* strings */
+  --code-number: #FFCB8E;  /* numbers */
+  --code-bool: #F7B3F7;    /* true / false / null */
+  --code-hl: rgba(128, 233, 255, .10);   /* highlighted line */
+  --code-hot: rgba(128, 233, 255, .22);  /* flashed line */
+
+  /* ---------- signature gradient (sparingly: top strip, hero wash) ---------- */
+  --gradient-accent: linear-gradient(90deg, #635BFF 0%, #A960EE 34%, #FB76FA 66%, #FFCB57 100%);
+  --gradient-wash: radial-gradient(1200px 420px at 85% -10%, rgba(169, 96, 238, .10), transparent 70%),
+                   radial-gradient(900px 380px at 10% -20%, rgba(99, 91, 255, .08), transparent 70%);
+
+  /* ---------- type (system stack: no web fonts) ---------- */
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Segoe UI", Inter, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "SF Mono", SFMono-Regular, ui-monospace, Menlo, Consolas, "Source Code Pro", monospace;
+  --fw-display: 500;  /* hero: big and light-ish, Stripe style */
+  --fw-title: 600;
+  --fw-strong: 600;
+  --fw-body: 400;
+  --fw-label: 600;
+  --ls-display: -.025em;
+  --ls-title: -.015em;
+  --ls-label: .06em;
+  /* projector scale: 1440 wide -> 1920 wide, never taller than the screen allows (same as before) */
+  --fs-hero: clamp(40px, min(3.75vw, 7.4vh), 76px);
+  --fs-title: clamp(30px, min(2.6vw, 5.2vh), 54px);
+  --fs-lead: clamp(22px, min(1.55vw, 3.1vh), 32px);
+  --fs-body: clamp(18px, min(1.3vw, 2.6vh), 26px);
+  --fs-small: clamp(15px, min(.94vw, 1.9vh), 18px);
+  --fs-label: clamp(12px, min(.7vw, 1.4vh), 14px);
+  --fs-proof: clamp(12.5px, min(.74vw, 1.5vh), 14px);
+
+  /* ---------- shape, depth, space ---------- */
+  --radius-xs: 4px;
+  --radius-sm: 6px;    /* badges, kbd, inline marks */
+  --radius-md: 8px;    /* inputs, small cards, tabs */
+  --radius-lg: 12px;   /* cards, panels (old --r 18px) */
+  --radius-xl: 16px;   /* big panels, modals (old 22-24px) */
+  --radius-pill: 999px;
+  --shadow-xs: 0 1px 1px rgba(10, 37, 64, .04), 0 0 0 1px rgba(10, 37, 64, .02);
+  --shadow-sm: 0 5px 14px rgba(0, 55, 112, .08), 0 2px 8px rgba(0, 59, 137, .05);
+  --shadow-md: 0 6px 22px rgba(0, 55, 112, .10), 0 4px 8px rgba(0, 59, 137, .02);
+  --shadow-lg: 0 15px 40px -2px rgba(0, 55, 112, .10), 0 5px 20px -2px rgba(0, 59, 137, .04);
+  --shadow-xl: 0 50px 100px -20px rgba(50, 50, 93, .25), 0 30px 60px -30px rgba(0, 0, 0, .30);
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px;
+  --space-6: 32px; --space-7: 48px; --space-8: 64px; --space-9: 96px;
+  --pad: clamp(28px, 3.4vw, 72px);
+  --col: min(1240px, calc(100vw - 2 * var(--pad)));
+
+  /* ---------- legacy aliases: old dark-theme names -> new tokens ----------
+     Delete the old :root block in shell.css (and the token block on .lr in run.css) and these
+     make the existing rules flip to light. Literal colours still need the manual map in docs/theme.md. */
+  --ink: var(--bg); --ink2: var(--surface); --card: var(--surface); --card2: var(--surface-sunken);
+  --line: var(--border); --line2: var(--border-strong);
+  --paper: var(--text); --soft: var(--text-soft); --mute: var(--text-muted); --faint: var(--text-faint);
+  --good: var(--ok); --good-text: var(--ok-text); --good-bg: var(--ok-bg-soft); --good-line: var(--ok-border);
+  --alarm: var(--bad); --alarm-text: var(--bad-text); --alarm-bg: var(--bad-bg-soft); --alarm-line: var(--bad-border);
+  --hold: var(--warn); --hold-text: var(--warn-text); --hold-bg: var(--warn-bg-soft); --hold-line: var(--warn-border);
+  --stripe-line: var(--stripe-border);
+  --bank-line: var(--bank-border);
+  --sans: var(--font-sans); --mono: var(--font-mono);
+  --r: var(--radius-lg);
+}
+
+/* ---------- base ---------- */
+html, body { background: var(--bg); color: var(--text); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+::selection { background: rgba(10, 37, 64, .14); }
+:focus-visible { outline: none; box-shadow: var(--focus); }
+code, kbd, pre, .mono { font-family: var(--font-mono); }
+.tnum { font-variant-numeric: tabular-nums; }
+
+/* ---------- gradient accents ---------- */
+.strip-gradient { height: 4px; background: var(--gradient-accent); }           /* a 4px bar above the top bar */
+.wash { background: var(--gradient-wash), var(--bg); }                          /* hero screens only */
+
+/* ---------- card ---------- */
+.card { background: var(--surface-raised); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); padding: var(--space-5); }
+.card.flat { box-shadow: none; }
+.card.lift { box-shadow: var(--shadow-lg); }
+.card.is-ok { border-color: var(--ok-border); background: linear-gradient(var(--ok-bg-soft), var(--ok-bg-soft)) padding-box; }
+.card.is-bad { border-color: var(--bad-border); background: linear-gradient(var(--bad-bg-soft), var(--bad-bg-soft)) padding-box; }
+.card.is-warn { border-color: var(--warn-border); background: linear-gradient(var(--warn-bg-soft), var(--warn-bg-soft)) padding-box; }
+.card.is-stripe { border-color: var(--stripe-border); box-shadow: inset 3px 0 0 var(--stripe), var(--shadow-sm); }
+.card.is-bank { border-color: var(--bank-border); box-shadow: inset 3px 0 0 var(--bank), var(--shadow-sm); }
+
+/* ---------- buttons (pill, Stripe marketing style; arrow nudges on hover) ---------- */
+.btn-primary, .btn-secondary, .btn-stripe, .btn-ok, .btn-bad {
+  display: inline-flex; align-items: center; gap: .55em; border-radius: var(--radius-pill);
+  padding: .55em 1.1em; font: inherit; font-weight: var(--fw-strong); font-size: var(--fs-body); line-height: 1.2;
+  white-space: nowrap; cursor: pointer; border: 1px solid transparent;
+  transition: background .15s, color .15s, box-shadow .15s, transform .12s, opacity .15s;
+}
+.btn-primary { background: var(--surface-inverse); color: var(--text-inverse); box-shadow: var(--shadow-sm); }
+.btn-primary:hover:not(:disabled) { background: var(--navy-800); }
+.btn-secondary { background: var(--surface); color: var(--text); border-color: var(--border-strong); box-shadow: var(--shadow-xs); }
+.btn-secondary:hover:not(:disabled) { border-color: var(--slate-400); background: var(--slate-25); }
+.btn-stripe { background: var(--stripe); color: #fff; box-shadow: var(--shadow-sm); }
+.btn-stripe:hover:not(:disabled) { background: var(--blurple-600); }
+.btn-ok { background: var(--ok); color: #fff; }
+.btn-bad { background: var(--bad); color: #fff; }
+:is(.btn-primary, .btn-secondary, .btn-stripe, .btn-ok, .btn-bad):active:not(:disabled) { transform: translateY(1px); }
+:is(.btn-primary, .btn-secondary, .btn-stripe, .btn-ok, .btn-bad):disabled { opacity: .4; cursor: default; box-shadow: none; }
+.btn-arrow::after { content: "\2192"; display: inline-block; transition: transform .15s; }
+.btn-arrow:hover:not(:disabled)::after { transform: translateX(3px); }
+.btn-lg { font-size: var(--fs-lead); padding: .5em 1.2em; }
+
+/* ---------- status pills (Dashboard badge: small radius, tinted, dark text) ---------- */
+.pill-ok, .pill-warn, .pill-bad, .pill-stripe, .pill-bank, .pill-neutral {
+  display: inline-flex; align-items: center; gap: .4em; border-radius: var(--radius-sm); border: 1px solid transparent;
+  padding: .12em .55em; font-size: var(--fs-small); font-weight: var(--fw-strong); line-height: 1.35; white-space: nowrap;
+}
+.pill-ok { color: var(--ok-text); background: var(--ok-bg); border-color: var(--ok-border); }
+.pill-warn { color: var(--warn-text); background: var(--warn-bg); border-color: var(--warn-border); }
+.pill-bad { color: var(--bad-text); background: var(--bad-bg); border-color: var(--bad-border); }
+.pill-stripe { color: var(--stripe-text); background: var(--stripe-bg); border-color: var(--stripe-border); }
+.pill-bank { color: var(--bank-text); background: var(--bank-bg); border-color: var(--bank-border); }
+.pill-neutral { color: var(--slate-600); background: var(--slate-75); border-color: var(--slate-150); }
+:is(.pill-ok, .pill-warn, .pill-bad, .pill-stripe, .pill-bank, .pill-neutral) svg { width: 1em; height: 1em; flex-shrink: 0; }
+
+/* ---------- label (eyebrow) ---------- */
+.eyebrow { font-size: var(--fs-label); font-weight: var(--fw-label); letter-spacing: var(--ls-label); text-transform: uppercase; color: var(--text-muted); }
+
+/* ---------- code panel (docs style) ---------- */
+.code { background: var(--code-bg); color: var(--code-text); border: 1px solid var(--code-border); border-radius: var(--radius-lg); box-shadow: var(--shadow-md); font-family: var(--font-mono); font-size: var(--fs-proof); line-height: 1.6; overflow: auto; }
+.code-head { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-4); background: var(--code-head); border-bottom: 1px solid var(--code-border); color: var(--code-muted); font-family: var(--font-sans); font-size: var(--fs-label); font-weight: var(--fw-label); }
+.code-body { padding: var(--space-4) var(--space-5); white-space: pre; }
+.code .k { color: var(--code-key); }
+.code .s { color: var(--code-string); }
+.code .n { color: var(--code-number); }
+.code .b { color: var(--code-bool); }
+.code .p { color: var(--code-muted); }
+
+/* ---------- table (Dashboard list) ---------- */
+.table { width: 100%; border-collapse: collapse; font-size: var(--fs-small); color: var(--text); }
+.table th { text-align: left; font-size: var(--fs-label); font-weight: var(--fw-label); letter-spacing: var(--ls-label); text-transform: uppercase; color: var(--text-muted); padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--border); }
+.table td { padding: var(--space-3); border-bottom: 1px solid var(--divider); vertical-align: middle; }
+.table tr:hover td { background: var(--surface-hover); }
+.table td.num, .table th.num { text-align: right; font-variant-numeric: tabular-nums; }

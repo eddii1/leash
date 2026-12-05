@@ -35,7 +35,7 @@ from leash.enforce import Executor
 from leash.models import Mandate, now
 from leash.receipt import AuditLog
 from leash.shops.render import checkout_target
-from leash.stripe_rail import resolve
+from leash.stripe_rail import history, resolve
 from leash.stripe_rail.api import StripeError
 from leash.stripe_rail.cards import CardRail, CardRun, make_card_rail, wants_card
 from leash.stripe_rail.rail import StripeRail, StripeRun, make_rail
@@ -252,10 +252,17 @@ def compile_endpoint(body: CompileIn) -> dict:
 def _simulated_changes(m: Mandate, simulate: str | None) -> set[str]:
     """Merchants whose IBAN change is simulated (demo only, labelled): LEASH_DEMO_CHANGED_IBAN=<slug,...> or
     ?simulate=iban_changed (all of the mandate's merchants)."""
-    env = {x.strip() for x in os.getenv("LEASH_DEMO_CHANGED_IBAN", "").split(",") if x.strip()}
+    _check_simulate(simulate)
+    return (_env_changed() | (set(m.merchant_slugs) if simulate else set())) & set(m.merchant_slugs)
+
+
+def _env_changed() -> set[str]:
+    return {x.strip() for x in os.getenv("LEASH_DEMO_CHANGED_IBAN", "").split(",") if x.strip()}
+
+
+def _check_simulate(simulate: str | None) -> None:
     if simulate not in (None, "", resolve.SIMULATION):
         raise HTTPException(422, f"simulate must be {resolve.SIMULATION}")
-    return (env | (set(m.merchant_slugs) if simulate else set())) & set(m.merchant_slugs)
 
 
 @app.post("/api/mandate/{mid}/verify")
@@ -292,6 +299,33 @@ def verify(mid: str, simulate: str | None = None) -> dict:
          "hold_reason": it.get("hold_reason"), "needs_confirmation": it.get("needs_confirmation"),
          "simulated": bool(it.get("simulated"))} for it in items])
     return {"merchants": items, "can_approve": ok, "stripe_mode": STRIPE.mode, "mandate": m.model_dump(mode="json")}
+
+
+@app.get("/api/history/{slug}")
+def merchant_history(slug: str, simulate: str | None = None) -> dict:
+    """"Your history with this shop": the user's orders with the merchant at Stripe, newest first (at most
+    50), the IBANs they went to, and the tier for the IBAN Stripe gives now. With the CHANGED simulation
+    (?simulate=iban_changed or LEASH_DEMO_CHANGED_IBAN) the current IBAN is the simulated one, as in verify,
+    and the answer says so. Never creates anything at Stripe."""
+    if STRIPE is None:
+        raise HTTPException(409, "Stripe is off: there is no payment history to show")
+    merchant = registry.by_slug(slug) or _404("merchant")
+    _check_simulate(simulate)
+    try:
+        customer = STRIPE.existing_customer(slug)
+        intents = history.read_intents(STRIPE.client, customer, merchant=slug) if customer else []
+        real = STRIPE.merchant_account(slug).iban if customer else None
+    except StripeError as e:
+        raise HTTPException(502, f"Stripe did not answer: {e}") from e
+    simulated = bool(real) and (bool(simulate) or slug in _env_changed())
+    out = history.detail(slug, merchant.name, intents, resolve.SIMULATED_IBAN if simulated else real,
+                         dashboard=STRIPE.url)
+    out["simulated"] = ({"kind": resolve.SIMULATION, "real_iban": real, "note": (
+        f"Demo simulation: Stripe really gives {history.dots(real)}. Leash pretends it now gives "
+        f"{history.dots(resolve.SIMULATED_IBAN)}; the payments below are real.")} if simulated else None)
+    out["stripe_mode"] = STRIPE.mode
+    out["customer"] = customer
+    return out
 
 
 @app.get("/api/merchants/lookup")

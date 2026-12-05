@@ -111,6 +111,7 @@ Pinned `Stripe-Version: 2026-11-18.endive`. In this version PaymentIntent create
 | `POST /v1/customers/{id}/funding_instructions` | `funding_type=bank_transfer`, `currency=eur`, `bank_transfer[type]=eu_bank_transfer`, `bank_transfer[eu_bank_transfer][country]=IE` |
 | `POST /v1/payment_intents` | `amount` (cents), `currency=eur`, `customer`, `allowed_payment_method_types[]=customer_balance`, `payment_method_data[type]=customer_balance`, `payment_method_options[customer_balance][funding_type]=bank_transfer`, `...[bank_transfer][type]=eu_bank_transfer`, `...[bank_transfer][eu_bank_transfer][country]=IE`, `confirm=true`, `description`, `metadata[leash_mandate_id|merchant|product|qty|leash_payee_iban]` |
 | `GET /v1/payment_intents/{id}` | |
+| `POST /v1/payment_intents/{id}` | `metadata[leash_reference]` (after settlement: a paid PaymentIntent no longer shows its transfer reference) |
 | `POST /v1/payment_intents/{id}/apply_customer_balance` | `amount`, `currency=eur` |
 | `POST /v1/test_helpers/customers/{id}/fund_cash_balance` | `amount`, `currency=eur`, `reference` |
 
@@ -242,6 +243,33 @@ now gives `IE64IRBB93175800009999` (IE..9999). The entry carries `simulated: {ki
 real_iban, note: "Demo simulation: ..."}`; the payee stored on the draft stays the IBAN Stripe really gives,
 so an override binds the real one and a run after it is coherent. The hold needs one past payment that
 recorded its IBAN (the note says so otherwise).
+
+### "Your history with this shop": `GET /api/history/{slug}[?simulate=iban_changed]`
+
+Linked from verify (`your_history.history_url`, which carries `?simulate=iban_changed` when verify did).
+The user's orders with the merchant (`GET /v1/payment_intents?customer=`, any status), newest first, at
+most 50 (`truncated` says if there are more), with the same tier and summary as verify. Never creates
+anything at Stripe: a merchant never paid is NEW with an empty list.
+
+```json
+{"merchant": {"slug": "bottega-rossi", "name": "Bottega Rossi"}, "tier": "KNOWN", "summary": "You have paid Bottega Rossi ...",
+ "hold_reason": null, "total": "288.00", "currency": "EUR", "paid_count": 12,
+ "current_iban": {"iban": "IE..1174", "iban_full": "IE589229731635085951174"},
+ "payments": [{"date": "2026-12-05T10:23:58+00:00", "amount": "24.00", "currency": "EUR", "iban": "IE..1174",
+   "iban_full": "IE589229731635085951174", "status": "succeeded", "stripe_status": "succeeded",
+   "product": "Lamy Safari fountain pen, charcoal × 1", "order_ref": "…", "payment_intent": "pi_…",
+   "mandate": "m-…", "dashboard_url": "https://dashboard.stripe.com/test/payments/pi_…", "via": "Stripe bank transfer"}],
+ "truncated": false, "ibans_seen": [{"iban": "IE..1174", "iban_full": "IE589229731635085951174", "first": "…", "last": "…", "count": 13, "paid": 1}],
+ "source": "Stripe test-mode PaymentIntents for this customer", "simulated": null, "stripe_mode": "live", "customer": "cus_…"}
+```
+
+`status`: `succeeded`, `open` (waiting for the transfer), `failed` (canceled or a payment error);
+`stripe_status` is Stripe's own. `iban` is masked, `iban_full` is the IBAN Leash recorded for the order
+(`metadata[leash_payee_iban]`) or the one Stripe shows while it is open; null for orders from before Leash
+recorded it. `order_ref`: the transfer reference (Stripe shows it while open; Leash stamps it as
+`metadata[leash_reference]` at settlement). `product` comes from the description Leash writes. `dashboard_url`
+is null in sim. With the simulation, `current_iban` is IE..9999, the tier CHANGED with its `hold_reason`, and
+`simulated: {kind, real_iban, note}`; the payments listed stay the real ones.
 
 ### Step 3: `POST /api/mandate/{id}/approve`
 

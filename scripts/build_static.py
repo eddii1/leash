@@ -154,7 +154,7 @@ def main() -> None:
 
 # The app as the server serves it under /static/: the shell (index.html, shell.*), screens 1-5 (flow/), the shop
 # and result (run/), the hosted-copy and fixture players, and the previous console (console.html, app.js).
-APP_FILES = ["shell.css", "shell.js", "style.css", "app.js", "static.js", "fixture.js"]
+APP_FILES = ["theme.css", "shell.css", "shell.js", "style.css", "app.js", "static.js", "fixture.js"]
 APP_DIRS = ["flow", "run"]
 APP_SKIP = {"README.md", "dev.html"}
 PAGES = ["index.html", "console.html"]

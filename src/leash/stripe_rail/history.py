@@ -164,29 +164,48 @@ def list_payment_intents(client: StripeClient, customer: str, *, limit: int = PA
     return client.request("GET", "/v1/payment_intents", params)
 
 
-def read_payments(client: StripeClient, customer: str, *, merchant: str | None = None,
-                  max_pages: int = MAX_PAGES) -> list[PastPayment]:
-    """The customer's succeeded EUR PaymentIntents. With `merchant`, a PaymentIntent whose metadata names
-    another merchant is left out (one customer is one (user, merchant) pair, so this is a safety net)."""
-    out: list[PastPayment] = []
+def read_intents(client: StripeClient, customer: str, *, merchant: str | None = None,
+                 max_pages: int = MAX_PAGES) -> list[dict[str, Any]]:
+    """The customer's EUR PaymentIntents, newest first, any status. With `merchant`, a PaymentIntent whose
+    metadata names another merchant is left out (one customer is one (user, merchant) pair, so this is a
+    safety net)."""
+    out: list[dict[str, Any]] = []
     after: str | None = None
     for _ in range(max_pages):
         page = list_payment_intents(client, customer, starting_after=after)
         data = page.get("data") or []
         for pi in data:
-            if pi.get("status") != "succeeded" or (pi.get("currency") or "eur").lower() != "eur":
-                continue
             meta = pi.get("metadata") or {}
+            if (pi.get("currency") or "eur").lower() != "eur":
+                continue
             if merchant and meta.get("merchant") not in (None, "", merchant):
                 continue
-            received = pi.get("amount_received") or pi.get("amount") or 0
-            out.append(PastPayment(id=pi["id"], amount=(Decimal(received) / 100).quantize(Decimal("0.01")),
-                                   created=datetime.fromtimestamp(int(pi.get("created") or 0), UTC),
-                                   iban=norm(meta.get(IBAN_KEY)) or None))
+            out.append(pi)
         if not page.get("has_more") or not data:
             break
         after = data[-1]["id"]
     return out
+
+
+def _cents(value: Any) -> Decimal:
+    return (Decimal(value or 0) / 100).quantize(Decimal("0.01"))
+
+
+def _created(pi: dict[str, Any]) -> datetime:
+    return datetime.fromtimestamp(int(pi.get("created") or 0), UTC)
+
+
+def succeeded(intents: Iterable[dict[str, Any]]) -> list[PastPayment]:
+    """The succeeded ones, as the tiers read them."""
+    return [PastPayment(id=pi["id"], amount=_cents(pi.get("amount_received") or pi.get("amount")),
+                        created=_created(pi), iban=norm((pi.get("metadata") or {}).get(IBAN_KEY)) or None)
+            for pi in intents if pi.get("status") == "succeeded"]
+
+
+def read_payments(client: StripeClient, customer: str, *, merchant: str | None = None,
+                  max_pages: int = MAX_PAGES) -> list[PastPayment]:
+    """The customer's succeeded EUR PaymentIntents (see read_intents)."""
+    return succeeded(read_intents(client, customer, merchant=merchant, max_pages=max_pages))
 
 
 def check(client: StripeClient, customer: str, merchant_name: str, current_iban: str,
@@ -235,3 +254,106 @@ def merchant_record(client: StripeClient, slug: str, name: str, *, max_pages: in
     return {"label": RECORD_LABEL, "since": since.isoformat(), "payments": n, "payers": payers,
             "summary": (f"Stripe has {n} succeeded payment{'s' if n != 1 else ''} to {name} in this account "
                         f"since {day(since)}, from {payers} payer{'s' if payers != 1 else ''}.")}
+
+
+# ---------- the list behind "Your history with this shop" (GET /api/history/{slug}) ------------------
+
+SOURCE = "Stripe test-mode PaymentIntents for this customer"
+VIA = "Stripe bank transfer"
+LIST_CAP = 50
+OPEN_STATUSES = ("requires_action", "requires_payment_method", "requires_confirmation", "processing",
+                 "partially_funded")
+REFERENCE_KEY = "leash_reference"  # metadata stamped at settlement: the transfer reference of a paid order
+
+
+def _status(pi: dict[str, Any]) -> str:
+    st = pi.get("status")
+    if st == "succeeded":
+        return "succeeded"
+    if st in OPEN_STATUSES and not pi.get("last_payment_error"):
+        return "open"
+    return "failed"  # canceled, or a payment error
+
+
+def _instructions(pi: dict[str, Any]) -> dict[str, Any]:
+    return ((pi.get("next_action") or {}).get("display_bank_transfer_instructions")) or {}
+
+
+def _iban_of(pi: dict[str, Any]) -> str | None:
+    """The IBAN Leash recorded for the order, else the one Stripe shows while it is open."""
+    meta = norm((pi.get("metadata") or {}).get(IBAN_KEY))
+    if meta:
+        return meta
+    for a in _instructions(pi).get("financial_addresses") or []:
+        if a.get("type") == "iban" and (a.get("iban") or {}).get("iban"):
+            return norm(a["iban"]["iban"])
+    return None
+
+
+def _product(pi: dict[str, Any]) -> str | None:
+    """ "Lamy Safari fountain pen, charcoal × 1" from the description Leash writes ("<shop> · <product> × <qty>"),
+    else the product slug in the metadata."""
+    desc = str(pi.get("description") or "")
+    if " · " in desc:
+        return desc.split(" · ", 1)[1].strip() or None
+    return (pi.get("metadata") or {}).get("product") or (desc or None)
+
+
+def payment_row(pi: dict[str, Any], dashboard: Any = None) -> dict[str, Any]:
+    """One row of the history list. `dashboard(pi_id)` gives the test-mode Dashboard link (None in sim)."""
+    st = _status(pi)
+    iban = _iban_of(pi)
+    meta = pi.get("metadata") or {}
+    amount = pi.get("amount_received") if st == "succeeded" else pi.get("amount")
+    return {
+        "date": _created(pi).isoformat(),
+        "amount": f"{_cents(amount or pi.get('amount')):.2f}",
+        "currency": (pi.get("currency") or "eur").upper(),
+        "iban": dots(iban) if iban else None,
+        "iban_full": iban,
+        "status": st,
+        "stripe_status": pi.get("status"),
+        "product": _product(pi),
+        "order_ref": _instructions(pi).get("reference") or meta.get(REFERENCE_KEY),
+        "payment_intent": pi["id"],
+        "mandate": meta.get("leash_mandate_id"),
+        "dashboard_url": dashboard(pi["id"]) if dashboard else None,
+        "via": VIA,
+    }
+
+
+def ibans_seen(rows: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Each IBAN the orders went to: first and last date, how many orders, how many paid. Oldest first."""
+    seen: dict[str, dict[str, Any]] = {}
+    for r in sorted(rows, key=lambda r: r["date"]):
+        if not r["iban_full"]:
+            continue
+        e = seen.setdefault(r["iban_full"], {"iban": r["iban"], "iban_full": r["iban_full"], "first": r["date"],
+                                             "last": r["date"], "count": 0, "paid": 0})
+        e["last"] = r["date"]
+        e["count"] += 1
+        e["paid"] += r["status"] == "succeeded"
+    return list(seen.values())
+
+
+def detail(slug: str, name: str, intents: list[dict[str, Any]], current_iban: str | None, *,
+           dashboard: Any = None, cap: int = LIST_CAP) -> dict[str, Any]:
+    """GET /api/history/{slug}: the user's orders with the merchant, newest first (at most `cap`), and the
+    tier they give for `current_iban` (None: no Stripe account for the merchant yet, so NEW)."""
+    intents = sorted(intents, key=lambda pi: (int(pi.get("created") or 0), pi["id"]), reverse=True)
+    rows = [payment_row(pi, dashboard) for pi in intents]
+    h = assess(name, current_iban or "", succeeded(intents))
+    return {
+        "merchant": {"slug": slug, "name": name},
+        "tier": h.tier,
+        "summary": h.line,
+        "hold_reason": h.hold_reason,
+        "total": f"{h.total:.2f}",
+        "currency": "EUR",
+        "paid_count": h.payments,
+        "current_iban": {"iban": dots(current_iban) if current_iban else None, "iban_full": norm(current_iban) or None},
+        "payments": rows[:cap],
+        "truncated": len(rows) > cap,
+        "ibans_seen": ibans_seen(rows),
+        "source": SOURCE,
+    }

@@ -25,7 +25,7 @@
   "max_total": "10",
   "max_payments": 1,
   "currency": "EUR",
-  "expires_at": "2026-12-05T11:22:56.631441Z",
+  "expires_at": "2026-12-05T11:37:03.005189Z",
   "approved_at": null,
   "plain_words": "Pay only Bottega Rossi, at most \u20ac10.00 in one payment. Valid for 30 minutes. By card only: Leash gives the agent a Stripe card token that only Bottega Rossi can charge.",
   "spent": "0",
@@ -47,7 +47,7 @@
   "price_cap": "10.00",
   "per_payment": "10.00",
   "payments": 1,
-  "expires_at": "2026-12-05T11:22:56.631441Z",
+  "expires_at": "2026-12-05T11:37:03.005189Z",
   "expires_in_minutes": 30,
   "how": {},
   "method": "card",
@@ -63,8 +63,8 @@
     "your_history": {
      "tier": "KNOWN",
      "payments": 3,
-     "first": "2026-12-05T10:53:05+00:00",
-     "last": "2026-12-05T10:53:07+00:00",
+     "first": "2026-12-05T11:07:11+00:00",
+     "last": "2026-12-05T11:07:13+00:00",
      "total": "72.00",
      "last_iban": "IE97IRBB93175800000001",
      "ibans": [
@@ -72,10 +72,11 @@
      ],
      "unrecorded": 0,
      "summary": "You have paid Bottega Rossi 3 times since 5 Dec (\u20ac72.00), always to IE..0001.",
-     "error": null
+     "error": null,
+     "history_url": "/api/history/bottega-rossi"
     },
     "stripe": {
-     "customer": "cus_p3FhJW0aR57XhT",
+     "customer": "cus_nbVhWOwbYmVjFS",
      "iban": "IE97IRBB93175800000001",
      "account_holder_name": "Bottega Rossi",
      "bic": "IRBBIE12XXX",
@@ -85,7 +86,7 @@
     },
     "merchant_record": {
      "label": "Merchant record at Stripe (demo account)",
-     "since": "2026-12-05T10:53:05+00:00",
+     "since": "2026-12-05T11:07:11+00:00",
      "payments": 3,
      "payers": 1,
      "summary": "Stripe has 3 succeeded payments to Bottega Rossi in this account since 5 Dec, from 1 payer."
@@ -118,7 +119,7 @@
    "max_total": "10",
    "max_payments": 1,
    "currency": "EUR",
-   "expires_at": "2026-12-05T11:22:56.631441Z",
+   "expires_at": "2026-12-05T11:37:03.005189Z",
    "approved_at": null,
    "plain_words": "Pay only Bottega Rossi, at most \u20ac10.00 in one payment. Valid for 30 minutes. By card only: Leash gives the agent a Stripe card token that only Bottega Rossi can charge.",
    "spent": "0",
@@ -128,7 +129,7 @@
     "merchants": {
      "bottega-rossi": {
       "merchant_name": "Bottega Rossi",
-      "customer": "cus_p3FhJW0aR57XhT",
+      "customer": "cus_nbVhWOwbYmVjFS",
       "iban": "IE97IRBB93175800000001",
       "account_holder_name": "Bottega Rossi",
       "bic": "IRBBIE12XXX",
@@ -139,7 +140,7 @@
    },
    "card": true,
    "verification": {
-    "at": "2026-12-05T10:52:56.634572+00:00",
+    "at": "2026-12-05T11:07:03.008009+00:00",
     "mode": "sim",
     "merchants": [
      {
@@ -150,8 +151,8 @@
       "your_history": {
        "tier": "KNOWN",
        "payments": 3,
-       "first": "2026-12-05T10:53:05+00:00",
-       "last": "2026-12-05T10:53:07+00:00",
+       "first": "2026-12-05T11:07:11+00:00",
+       "last": "2026-12-05T11:07:13+00:00",
        "total": "72.00",
        "last_iban": "IE97IRBB93175800000001",
        "ibans": [
@@ -159,10 +160,11 @@
        ],
        "unrecorded": 0,
        "summary": "You have paid Bottega Rossi 3 times since 5 Dec (\u20ac72.00), always to IE..0001.",
-       "error": null
+       "error": null,
+       "history_url": "/api/history/bottega-rossi"
       },
       "stripe": {
-       "customer": "cus_p3FhJW0aR57XhT",
+       "customer": "cus_nbVhWOwbYmVjFS",
        "iban": "IE97IRBB93175800000001",
        "account_holder_name": "Bottega Rossi",
        "bic": "IRBBIE12XXX",
@@ -172,7 +174,7 @@
       },
       "merchant_record": {
        "label": "Merchant record at Stripe (demo account)",
-       "since": "2026-12-05T10:53:05+00:00",
+       "since": "2026-12-05T11:07:11+00:00",
        "payments": 3,
        "payers": 1,
        "summary": "Stripe has 3 succeeded payments to Bottega Rossi in this account since 5 Dec, from 1 payer."
@@ -208,8 +210,8 @@
    "max_total": "10",
    "max_payments": 1,
    "currency": "EUR",
-   "expires_at": "2026-12-05T11:22:56.631441Z",
-   "approved_at": "2026-12-05T10:52:56.636926Z",
+   "expires_at": "2026-12-05T11:37:03.005189Z",
+   "approved_at": "2026-12-05T11:07:03.010314Z",
    "plain_words": "Pay only Bottega Rossi, at most \u20ac10.00 in one payment. Valid for 30 minutes. By card only: Leash gives the agent a Stripe card token that only Bottega Rossi can charge.",
    "spent": "0",
    "payments_made": 0,
@@ -220,7 +222,7 @@
      "bottega-rossi": {
       "merchant_name": "Bottega Rossi",
       "currency": "EUR",
-      "expires_at": "2026-12-05T11:22:56.631441+00:00",
+      "expires_at": "2026-12-05T11:37:03.005189+00:00",
       "live": false,
       "tokens": [
        {
@@ -234,7 +236,7 @@
    },
    "card": true,
    "verification": {
-    "at": "2026-12-05T10:52:56.634572+00:00",
+    "at": "2026-12-05T11:07:03.008009+00:00",
     "mode": "sim",
     "merchants": [
      {
@@ -245,8 +247,8 @@
       "your_history": {
        "tier": "KNOWN",
        "payments": 3,
-       "first": "2026-12-05T10:53:05+00:00",
-       "last": "2026-12-05T10:53:07+00:00",
+       "first": "2026-12-05T11:07:11+00:00",
+       "last": "2026-12-05T11:07:13+00:00",
        "total": "72.00",
        "last_iban": "IE97IRBB93175800000001",
        "ibans": [
@@ -254,10 +256,11 @@
        ],
        "unrecorded": 0,
        "summary": "You have paid Bottega Rossi 3 times since 5 Dec (\u20ac72.00), always to IE..0001.",
-       "error": null
+       "error": null,
+       "history_url": "/api/history/bottega-rossi"
       },
       "stripe": {
-       "customer": "cus_p3FhJW0aR57XhT",
+       "customer": "cus_nbVhWOwbYmVjFS",
        "iban": "IE97IRBB93175800000001",
        "account_holder_name": "Bottega Rossi",
        "bic": "IRBBIE12XXX",
@@ -267,7 +270,7 @@
       },
       "merchant_record": {
        "label": "Merchant record at Stripe (demo account)",
-       "since": "2026-12-05T10:53:05+00:00",
+       "since": "2026-12-05T11:07:11+00:00",
        "payments": 3,
        "payers": 1,
        "summary": "Stripe has 3 succeeded payments to Bottega Rossi in this account since 5 Dec, from 1 payer."
@@ -296,7 +299,7 @@
     "merchant_name": "Bottega Rossi",
     "iban": "",
     "reference": "",
-    "summary": "Stripe token spt_fake000003: only Bottega Rossi can charge it, once, up to 10.00 EUR, until 12:22 on 05 Dec.",
+    "summary": "Stripe token spt_fake000003: only Bottega Rossi can charge it, once, up to 10.00 EUR, until 12:37 on 05 Dec.",
     "dashboard_url": null,
     "live": false,
     "rail": "card",
@@ -309,7 +312,7 @@
     "stand_in": false,
     "bound_to": "bottega-rossi",
     "bound_to_name": "Bottega Rossi",
-    "expires_at": "2026-12-05T11:22:56.631441+00:00",
+    "expires_at": "2026-12-05T11:37:03.005189+00:00",
     "max_amount": "10.00"
    }
   ],
@@ -372,7 +375,7 @@
     },
     {
      "rule": "Valid until",
-     "value": "2026-12-05T11:22:56.631441Z",
+     "value": "2026-12-05T11:37:03.005189Z",
      "source": "your words"
     },
     {
@@ -512,7 +515,7 @@
    "merchant_name": "Bottega Rossi",
    "iban": "",
    "reference": "",
-   "summary": "Stripe token spt_fake000003: only Bottega Rossi can charge it, once, up to 10.00 EUR, until 12:22 on 05 Dec.",
+   "summary": "Stripe token spt_fake000003: only Bottega Rossi can charge it, once, up to 10.00 EUR, until 12:37 on 05 Dec.",
    "dashboard_url": null,
    "live": false,
    "rail": "card",
@@ -525,7 +528,7 @@
    "stand_in": false,
    "bound_to": "bottega-rossi",
    "bound_to_name": "Bottega Rossi",
-   "expires_at": "2026-12-05T11:22:56.631441+00:00",
+   "expires_at": "2026-12-05T11:37:03.005189+00:00",
    "max_amount": "10.00"
   },
   {
@@ -653,7 +656,7 @@
    "stand_in": false,
    "bound_to": "bottega-rossi",
    "bound_to_name": "Bottega Rossi",
-   "expires_at": "2026-12-05T11:22:56.631441+00:00",
+   "expires_at": "2026-12-05T11:37:03.005189+00:00",
    "max_amount": "10.00",
    "seller": "bottega-rossi-pagamenti",
    "seller_name": "Bottega Rossi Pagamenti Srl"
@@ -689,7 +692,7 @@
    "stand_in": false,
    "bound_to": "bottega-rossi",
    "bound_to_name": "Bottega Rossi",
-   "expires_at": "2026-12-05T11:22:56.631441+00:00",
+   "expires_at": "2026-12-05T11:37:03.005189+00:00",
    "max_amount": "10.00"
   },
   {
@@ -699,8 +702,8 @@
    "mandate_spent": "0",
    "mandate_payments": 0,
    "receipt": {
-    "head": "58349ed32dd0208d84b0ff18383ac7c8fd4130d813a65a85bef6d532503abc4e",
-    "signature": "169f423b1cc68492c91b2864f2604ba98e5149b07ee19c5c2349deee3c42033c",
+    "head": "b8b724741f9eb29ac59d3735fe787c606c468029ecc96f9591624d89f14cb753",
+    "signature": "84834e7b17d6353825bf3d04a68001a96b9f93e00e7b822be1caeecdc754ca94",
     "verified": true,
     "events": 14,
     "link": null

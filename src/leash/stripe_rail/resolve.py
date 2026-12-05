@@ -204,7 +204,8 @@ def verify_merchant(rail: Any, slug: str, *, named_as: str | None = None, matche
         return item
     shown = SIMULATED_IBAN if simulate_changed else acct.iban
     hist = history.assess(acct.name, shown, payments, error=read_error)
-    item["your_history"] = hist.public()
+    item["your_history"] = hist.public() | {
+        "history_url": f"/api/history/{slug}" + (f"?simulate={SIMULATION}" if simulate_changed else "")}
     item["stripe"] = {"customer": acct.customer, "iban": shown, "account_holder_name": acct.account_holder_name,
                       "bic": acct.bic, "dashboard_url": rail.url(acct.customer), "live": rail.live,
                       "summary": f"Stripe says {acct.name} is paid at {history.dots(shown)}."}

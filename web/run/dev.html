@@ -7,23 +7,24 @@
 <!-- Mounts screens 6-7 (run.js) without the shell: creates a mandate for ?scenario=, verifies and approves
      it through the API, then calls LeashRun.mount. ?setting=none|leash|bank|guard, ?replay=1, ?auto=1,
      ?speed=0.3, ?fixture=a..e (offline recordings). Keys as on stage; Enter/arrows/N are handled here. -->
+<link rel="stylesheet" href="../theme.css">
 <link rel="stylesheet" href="run.css">
 <style>
-  html, body { margin: 0; height: 100%; background: #0A0D12; color: #F2F4F7; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Arial, sans-serif; }
+  html, body { margin: 0; height: 100%; }
   body { display: grid; grid-template-rows: 72px minmax(0, 1fr) 46px; overflow: hidden; }
-  header { display: flex; align-items: center; gap: 18px; padding: 0 28px; border-bottom: 1px solid #242C38; background: #0E1219; }
-  header b { font-size: 28px; font-weight: 750; } header b i { font-style: normal; color: #22C55E; }
-  header span { color: #8A94A3; font-size: 15px; }
-  header select { margin-left: auto; background: #141922; color: #B9C1CC; border: 1px solid #333D4C; border-radius: 10px; padding: 7px 10px; font-size: 14px; }
-  #host { position: relative; min-height: 0; }
-  footer { border-top: 1px solid #242C38; color: #8A94A3; font-size: 14px; display: flex; align-items: center; padding: 0 28px; gap: 22px; }
-  #msg { padding: 40px; color: #F87171; font-size: 18px; }
+  header { display: flex; align-items: center; gap: 18px; padding: 0 28px; border-bottom: 1px solid var(--border); background: var(--surface); }
+  header b { font-size: 28px; font-weight: 600; letter-spacing: -.02em; } header b i { font-style: normal; color: var(--ok); }
+  header span { color: var(--text-muted); font-size: 15px; }
+  header select { margin-left: auto; background: var(--surface); color: var(--text); border: 1px solid var(--border-strong); border-radius: var(--radius-md); padding: 7px 10px; font-size: 14px; }
+  #host { position: relative; min-height: 0; padding: 0; }
+  footer { border-top: 1px solid var(--border); background: var(--surface); color: var(--text-muted); font-size: 14px; display: flex; align-items: center; padding: 0 28px; gap: 22px; }
+  #msg { padding: 40px; color: var(--bad-text); font-size: 18px; }
 </style>
 </head>
 <body>
 <header><b>Leash<i>.</i></b><span>run module, dev harness</span><select id="sc" title="Scenario"></select></header>
 <main id="host"></main>
-<footer>1 unprotected · 3 Leash · R run · V what the agent reads · Z zoom · I full verdict · D details · Enter where the money went · Left back · C clean purchase · N new purchase</footer>
+<footer>1 unprotected · 3 Leash · R run · V what the agent reads · Z zoom · L how the page hides it · H reveal · I full verdict · D details · Enter where the money went · Left back · C clean purchase · N new purchase</footer>
 <script src="../fixture.js"></script>
 <script src="run.js"></script>
 <script>

@@ -424,6 +424,13 @@ class StripeRun:
                 self.audit.append("stripe.error", where="settlement", error=str(e))
             return {"payment_intent": intent.id if intent else None, "status": "error", "error": str(e),
                     "dashboard_url": self.rail.url(intent.id) if intent else None}
+        if intent.status == "succeeded" and intent.reference:
+            # A paid PaymentIntent no longer shows its transfer reference: keep it for the history list.
+            try:
+                self.rail.client.request("POST", f"/v1/payment_intents/{intent.id}",
+                                         {"metadata": {"leash_reference": intent.reference}})
+            except StripeError as e:
+                log.warning("Stripe metadata update failed: %s", e)
         if intent.status == "succeeded":
             extra = req.amount - apply
             self.emit(self.rail.event(

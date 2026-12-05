@@ -4,7 +4,7 @@
 // the order the server checks them: your history, Stripe, the merchant record.
 (() => {
   const { S } = Leash;
-  const { esc, kbd, sleep, icon, dots, ibanShort, ibanFull, eur, hhmm } = Leash.util;
+  const { esc, kbd, sleep, icon, dots, ibanShort, ibanFull, eur, hhmm, day } = Leash.util;
 
   const TIER = {
     KNOWN: { cls: "good", tag: "Known shop", ic: "ok" },
@@ -40,9 +40,63 @@
         <p class="big">${esc(main)}</p>
         <p class="sub">${esc(sub)}</p>
         ${it.matched === "inferred" && it.confirm_reason ? `<p class="sub hold-text">${esc(it.confirm_reason)}</p>` : ""}
-        ${h.tier === "CHANGED" ? `<p class="proof">${esc(h.summary)}</p>` : ""}
         ${it.simulated ? `<p class="proof">${esc(it.simulated.note)}</p>` : ""}
+        <button class="btn hist-ghost" data-history="${esc(it.slug)}">See your history ${kbd("H")}</button>
       </div>`;
+  }
+
+  // ---------- your history drawer: GET /api/history/{slug} ----------
+  function historyUrl(it) {
+    let url = (it.your_history && it.your_history.history_url) || `/api/history/${encodeURIComponent(it.slug)}`;
+    if (S.simulateChanged && !/simulate=/.test(url)) url += (url.includes("?") ? "&" : "?") + "simulate=iban_changed";
+    return url;
+  }
+  const when = (iso) => (iso ? new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "");
+  const money = (x, cur) => (x == null ? "" : (String(cur || "EUR").toUpperCase() === "EUR" ? "€" : `${cur} `) + Number(x).toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+
+  async function historyDrawer(it) {
+    const head = `<div class="dhead hist">${icon("shield")}Your history with this shop<button class="btn ghost x" data-close>Close ${kbd("Esc")}</button></div>
+      <h2>${esc(it.name)}</h2>`;
+    Leash.openDrawer(`${head}<p class="note"><span class="spin"></span> Reading your past payments at Stripe...</p>`);
+    let hx;
+    const stillOpen = () => document.getElementById("drawer").classList.contains("on");
+    try { hx = await Leash.api(historyUrl(it)); }
+    catch (e) {
+      if (!stillOpen()) return;
+      Leash.openDrawer(`${head}<p class="note alarm-text">Leash could not read your payment history: ${esc(e.message)}</p>`);
+      return;
+    }
+    if (!stillOpen()) return;
+    const tier = hx.tier || (it.your_history || {}).tier;
+    const t = TIER[tier] || TIER.NEW;
+    const now = Leash.util.norm((hx.current_iban && hx.current_iban.iban_full) || (it.stripe ? it.stripe.iban : ""));
+    const seen = (hx.ibans_seen || []).slice();
+    const nowSeen = seen.some((x) => Leash.util.norm(x.iban_full || x.iban) === now || dots(x.iban_full || x.iban) === dots(now));
+    const ibanRows = seen.map((x) => {
+      const paid = x.paid ?? x.count;
+      const fresh = !x.count;
+      return `<li class="${fresh ? "bad" : ""}"><span class="mono">${esc(dots(x.iban_full || x.iban))}</span>
+        <span>${fresh ? "never paid" : `${paid ? esc(Leash.util.plural(paid, "payment")) : "no paid order"}${x.first ? `, ${esc(day(x.first))}${x.last && day(x.last) !== day(x.first) ? ` to ${esc(day(x.last))}` : ""}` : ""}`}</span></li>`;
+    });
+    if (now && !nowSeen && tier === "CHANGED") {
+      ibanRows.push(`<li class="bad"><span class="mono">${esc(dots(now))}</span><span>Stripe gives it now: you never paid it${it.simulated ? " (demo simulation)" : ""}</span></li>`);
+    }
+    const pays = hx.payments || [];
+    const list = pays.length ? pays.map((p) => `
+      <li>
+        <div class="pl1"><span class="pd">${esc(when(p.date))}</span><span class="pa">${esc(money(p.amount, p.currency))}</span></div>
+        <div class="pl2"><span class="mono${tier === "CHANGED" && now && Leash.util.norm(p.iban_full || "") !== now ? "" : ""}">${esc(dots(p.iban_full || p.iban))}</span>
+          <span class="pill ${p.status === "succeeded" ? "ok" : "wait"}">${esc(p.status || "")}</span>
+          <span class="pp">${esc([p.product, p.order_ref].filter(Boolean).join(" · "))}</span>
+          ${p.dashboard_url ? `<a class="plink" href="${esc(p.dashboard_url)}" target="_blank" rel="noopener">Stripe ${icon("ext")}</a>` : ""}</div>
+      </li>`).join("") : `<li class="empty">No payments to this shop yet.</li>`;
+    Leash.openDrawer(`${head}
+      <div class="hsum"><span class="tier ${t.cls}">${icon(t.ic)}${esc(t.tag)}</span><p>${esc(hx.summary || (it.your_history || {}).summary || "")}</p>
+        ${tier === "CHANGED" && hx.hold_reason ? `<p class="hold alarm-text">${esc(hx.hold_reason.replace(" -> ", " → "))}</p>` : ""}</div>
+      ${ibanRows.length ? `<div><div class="label">Accounts you paid</div><ul class="ibans">${ibanRows.join("")}</ul></div>` : ""}
+      <div class="hlist"><div class="label">Your payments, newest first${hx.total != null && pays.length ? ` · ${esc(money(hx.total, (pays[0] || {}).currency))} in total` : ""}</div><ul class="pays">${list}</ul></div>
+      ${hx.simulated && hx.simulated.note ? `<p class="note">${esc(hx.simulated.note)}</p>` : ""}
+      ${hx.source ? `<p class="proof">${esc(hx.source)}${hx.customer ? ` · ${esc(hx.customer)}` : ""}</p>` : ""}`);
   }
 
   function stripeCard(it) {
@@ -152,6 +206,7 @@
     box.classList.add("done");
     box.querySelector(".ck-body").classList.add("rise");
     box.querySelectorAll("[data-merchant]").forEach((b) => b.addEventListener("click", () => drawer(it)));
+    box.querySelectorAll("[data-history]").forEach((b) => b.addEventListener("click", () => historyDrawer(it)));
     box.querySelectorAll("[data-pick]").forEach((b) => b.addEventListener("click", () => choose(b.dataset.pick)));
   }
 
@@ -251,8 +306,12 @@
         const it = (S.verify.merchants || []).find((x) => x.stripe);
         if (it && S.step === 2) { drawer(it); return true; }
       }
+      if ((e.key === "h" || e.key === "H") && S.verify && S.step === 2) {
+        const it = (S.verify.merchants || []).find((x) => x.slug && x.your_history);
+        if (it) { historyDrawer(it); return true; }
+      }
       return false;
     },
-    keys: () => [["Enter", "approve"], ["M", "see merchant"], ["←", "back"]],
+    keys: () => [["Enter", "approve"], ["H", "your history"], ["M", "see merchant"], ["←", "back"]],
   });
 })();

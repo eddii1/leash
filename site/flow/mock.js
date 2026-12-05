@@ -73,6 +73,24 @@ window.LeashMock = (() => {
       return json({ slug: null, name, named_as: name, candidates: near.map((m) => ({ slug: m.slug, name: m.name, customer: "cus_mock", score: 0.9, in_directory: true, dashboard_url: null })),
         hold_reason: near.length ? `"${name}" is not a merchant Leash knows.` : `Stripe knows no merchant called "${name}" among the shops you pay through Stripe.` });
     }
+    let hm = path.match(/^\/api\/history\/([^/]+)$/);
+    if (hm) {
+      // Your past payments to the shop, as GET /api/history/{slug} gives them (mock: from the tier).
+      await wait(500);
+      const m = cfg.merchants.find((x) => x.slug === hm[1]) || { name: hm[1], slug: hm[1] };
+      const t = q.get("simulate") === "iban_changed" ? "CHANGED" : tier;
+      const v = swap(fx.verify[t] || fx.verify.KNOWN, m);
+      const h = v.your_history;
+      const iban = h.last_iban || v.stripe.iban;
+      const day = (d) => new Date(Date.UTC(2026, 11, d, 9 + d * 2, 14 + d)).toISOString();
+      const items = [["Lamy T10 blue cartridges", "BR-53190", 2, "18.00"], ["A5 dotted notebook", "BR-53311", 3, "30.00"], ["Lamy Safari, charcoal", "BR-53409", 4, "24.00"]];
+      const payments = h.payments ? items.slice(0, h.payments).reverse().map(([product, ref, d, amount], i) => ({
+        date: day(d), amount, currency: "eur", iban: `${iban.slice(0, 2)}..${iban.slice(-4)}`, iban_full: iban, status: "succeeded",
+        product, order_ref: ref, payment_intent: `pi_mock${i}${d}`, dashboard_url: null, via: "bank transfer" })) : [];
+      return json({ merchant: m.name, tier: t, summary: h.summary, total: h.total, payments,
+        ibans_seen: payments.length ? [{ iban: `${iban.slice(0, 2)}..${iban.slice(-4)}`, iban_full: iban, first: day(2), last: day(4), count: payments.length }] : [],
+        source: "Stripe PaymentIntents of your customer for this shop (mock data)" });
+    }
     let mm = path.match(/^\/api\/mandate\/([^/]+)\/verify$/);
     if (mm) {
       const d = drafts[mm[1]];
